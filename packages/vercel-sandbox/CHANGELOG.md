@@ -1,5 +1,19 @@
 # @vercel/sandbox
 
+## 5.1.0
+
+### Minor Changes
+
+- `persistent` also accepts `"processes"`, which makes the sandbox persistent and keeps its running processes across a stop. It is in beta and needs to be enabled for the team. ([#510](https://github.com/vercel/sandbox/pull/510))
+
+- Add `architecture` to `Sandbox.create` and `--architecture` to `create`, `run`, and `sh`, to choose `amd64` or `arm64` for a sandbox. `sandbox.architecture` reports the architecture a sandbox runs on, and `sandbox ls` shows it in an `ARCH` column. ([#490](https://github.com/vercel/sandbox/pull/490))
+
+### Patch Changes
+
+- Update `@vercel/detect-agent` to 1.2.7. ([#475](https://github.com/vercel/sandbox/pull/475))
+
+- `sandbox.update()` passes private `__` parameters to the API, as `Sandbox.create()` and `Sandbox.fork()` do. ([#510](https://github.com/vercel/sandbox/pull/510))
+
 ## 5.0.0
 
 ### Major Changes

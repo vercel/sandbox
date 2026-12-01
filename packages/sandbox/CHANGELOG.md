@@ -1,5 +1,20 @@
 # sandbox
 
+## 5.1.0
+
+### Minor Changes
+
+- Add `architecture` to `Sandbox.create` and `--architecture` to `create`, `run`, and `sh`, to choose `amd64` or `arm64` for a sandbox. `sandbox.architecture` reports the architecture a sandbox runs on, and `sandbox ls` shows it in an `ARCH` column. ([#490](https://github.com/vercel/sandbox/pull/490))
+
+### Patch Changes
+
+- Update `@vercel/detect-agent` to 1.2.7. ([#475](https://github.com/vercel/sandbox/pull/475))
+
+- Bump listr2 to 11.4.1. ([#472](https://github.com/vercel/sandbox/pull/472))
+
+- Updated dependencies [[`a6f070c49152e102971784bbf09244cc0b729f8c`](https://github.com/vercel/sandbox/commit/a6f070c49152e102971784bbf09244cc0b729f8c), [`17d9e55969707cd8843052202381deeef551e9c1`](https://github.com/vercel/sandbox/commit/17d9e55969707cd8843052202381deeef551e9c1), [`e95861103334a9181bc8e08cab72629ac53834b6`](https://github.com/vercel/sandbox/commit/e95861103334a9181bc8e08cab72629ac53834b6), [`a6f070c49152e102971784bbf09244cc0b729f8c`](https://github.com/vercel/sandbox/commit/a6f070c49152e102971784bbf09244cc0b729f8c)]:
+  - @vercel/sandbox@5.1.0
+
 ## 5.0.0
 
 ### Major Changes

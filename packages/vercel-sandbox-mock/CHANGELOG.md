@@ -1,5 +1,14 @@
 # @vercel/sandbox-mock
 
+## 5.1.0
+
+### Patch Changes
+
+- `persistent` also accepts `"processes"`, which makes the sandbox persistent and keeps its running processes across a stop. It is in beta and needs to be enabled for the team. ([#510](https://github.com/vercel/sandbox/pull/510))
+
+- Updated dependencies [[`a6f070c49152e102971784bbf09244cc0b729f8c`](https://github.com/vercel/sandbox/commit/a6f070c49152e102971784bbf09244cc0b729f8c), [`17d9e55969707cd8843052202381deeef551e9c1`](https://github.com/vercel/sandbox/commit/17d9e55969707cd8843052202381deeef551e9c1), [`e95861103334a9181bc8e08cab72629ac53834b6`](https://github.com/vercel/sandbox/commit/e95861103334a9181bc8e08cab72629ac53834b6), [`a6f070c49152e102971784bbf09244cc0b729f8c`](https://github.com/vercel/sandbox/commit/a6f070c49152e102971784bbf09244cc0b729f8c)]:
+  - @vercel/sandbox@5.1.0
+
 ## 5.0.0
 
 ### Patch Changes
