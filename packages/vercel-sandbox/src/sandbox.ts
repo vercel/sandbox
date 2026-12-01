@@ -16,13 +16,13 @@ import type {
 import { DEFAULT_SANDBOX_REGION } from "./constants.js";
 import type {
   ManagedImage,
-  RUNTIMES,
+  SandboxArchitecture,
   SandboxGitHubCredentialAction,
   SandboxRegion,
 } from "./constants.js";
 import { Session, type RunCommandParams } from "./session.js";
 import type { Command, CommandFinished } from "./command.js";
-import type { Drive } from "./drive.js";
+import type { Drive } from "@vercel/drives";
 import type { Snapshot } from "./snapshot.js";
 import type { SandboxSnapshot } from "./utils/sandbox-snapshot.js";
 import type {
@@ -155,7 +155,7 @@ export interface BaseCreateSandboxParams {
   /**
    * Enable or disable automatic restore of the filesystem between sessions.
    */
-  persistent?: boolean;
+  persistent?: boolean | "processes";
   /**
    * Vercel managed credentials injected into the sandbox network policy.
    *
@@ -169,6 +169,13 @@ export interface BaseCreateSandboxParams {
    * Use `0` for no expiration.
    */
   snapshotExpiration?: number;
+  /**
+   * How long before a session times out, in milliseconds, the
+   * `sandbox.session.expiring` webhook is sent, starting with the session
+   * this call starts. Between 1 minute and 1 hour; the API defaults to
+   * 1 minute.
+   */
+  expiryNotificationLeadTime?: number;
   /**
    * Retention policy that keeps only the N most recent snapshots of this
    * sandbox. Older snapshots are evicted when a new one is created.
@@ -271,45 +278,40 @@ function toAPIMounts(mounts?: SandboxMounts): SandboxMetaData["mounts"] {
 export type SandboxImage = `vercel/sandbox/${ManagedImage}` | (string & {});
 
 /**
- * Sandbox environment selection options.
+ * Sandbox image selection options.
  * @inline
  */
-export type RuntimeOrImage =
-  | {
-      /**
-       * A legacy Vercel-managed runtime.
-       *
-       * @deprecated Use `image` instead.
-       */
-      runtime?: RUNTIMES | (string & {});
-      image?: never;
-    }
-  | {
-      runtime?: never;
-      /**
-       * A Vercel Container Registry (VCR) image to start the sandbox from,
-       * scoped to the sandbox's project or a shared image from any project. Accepts a repository name, an
-       * optional tag or digest, or a fully-qualified VCR URL. A bare
-       * repository name resolves to the `latest` tag. If omitted, the sandbox
-       * uses `vercel/sandbox/universal:latest`.
-       *
-       * @example "vercel/sandbox/universal" // Vercel managed image, latest tag
-       * @example "my-repo" // latest tag
-       * @example "my-repo:v1" // specific tag
-       * @example "my-repo@sha256:..." // specific digest
-       * @example "other-team/other-project/repo:v1" // Shared image from another team
-       * @example "vcr.vercel.com/my-team/my-project/repo:v1" // fully-qualified
-       */
-      image?: SandboxImage;
-    };
+export type SandboxImageParams = {
+  /**
+   * A Vercel Container Registry (VCR) image to start the sandbox from,
+   * scoped to the sandbox's project or a shared image from any project. Accepts a repository name, an
+   * optional tag or digest, or a fully-qualified VCR URL. A bare
+   * repository name resolves to the `latest` tag. If omitted, the sandbox
+   * uses `vercel/sandbox/universal:latest`.
+   *
+   * @example "vercel/sandbox/universal" // Vercel managed image, latest tag
+   * @example "my-repo" // latest tag
+   * @example "my-repo:v1" // specific tag
+   * @example "my-repo@sha256:..." // specific digest
+   * @example "other-team/other-project/repo:v1" // Shared image from another team
+   * @example "vcr.vercel.com/my-team/my-project/repo:v1" // fully-qualified
+   */
+  image?: SandboxImage;
+  /**
+   * The CPU architecture of the sandbox.
+   *
+   * @example "arm64"
+   */
+  architecture?: SandboxArchitecture;
+};
 
 export type CreateSandboxParams =
-  | (BaseCreateSandboxParams & RuntimeOrImage)
+  | (BaseCreateSandboxParams & SandboxImageParams)
   | (Omit<BaseCreateSandboxParams, "source"> & {
       source: { type: "snapshot"; snapshotId: string };
       // A snapshot already defines its base environment.
-      runtime?: never;
       image?: never;
+      architecture?: never;
     });
 
 /**
@@ -334,6 +336,13 @@ export type ForkSandboxParams = Omit<BaseCreateSandboxParams, "source"> & {
    * the image copied from the source.
    */
   image?: SandboxImage;
+  /**
+   * How long before a session times out, in milliseconds, the
+   * `sandbox.session.expiring` webhook is sent, starting with the fork's first
+   * session. Between 1 minute and 1 hour. When omitted, the fork keeps the
+   * source sandbox's lead time.
+   */
+  expiryNotificationLeadTime?: number;
 };
 
 /** @inline */
@@ -549,20 +558,18 @@ export class Sandbox implements ExecutionContext {
   }
 
   /**
-   * Legacy runtime identifier, when the sandbox was created with `runtime`.
-   *
-   * @deprecated Use {@link Sandbox.image} for image-backed sandboxes.
-   */
-  public get runtime(): string | undefined {
-    return this.sandbox.runtime;
-  }
-
-  /**
    * Digest-pinned reference of the container image the sandbox was created
    * from, when it was created from an image (`"{repository}@{manifestDigest}"`).
    */
   public get image(): string | undefined {
     return this.sandbox.image;
+  }
+
+  /**
+   * The CPU architecture the sandbox runs on, `amd64` or `arm64`.
+   */
+  public get architecture(): string | undefined {
+    return this.sandbox.architecture;
   }
 
   /**
@@ -704,6 +711,14 @@ export class Sandbox implements ExecutionContext {
   }
 
   /**
+   * How long before a session times out, in milliseconds, the
+   * `sandbox.session.expiring` webhook is sent.
+   */
+  public get expiryNotificationLeadTime(): number | undefined {
+    return this.sandbox.expiryNotificationLeadTime;
+  }
+
+  /**
    * The snapshot retention policy (`keep-last-snapshots`) currently configured
    * on this sandbox, if any.
    */
@@ -762,6 +777,7 @@ export class Sandbox implements ExecutionContext {
       teamId: credentials.teamId,
       token: credentials.token,
       fetch: params?.fetch,
+      getAuthHeaders: params?.getAuthHeaders,
     });
     const fetchPage = async (cursor?: string) => {
       const response = await client.listSandboxes<Tags>({
@@ -845,15 +861,12 @@ export class Sandbox implements ExecutionContext {
       WithFetchOptions,
   ): Promise<Sandbox & AsyncDisposable> {
     "use step";
-    if (params?.runtime !== undefined && params.image !== undefined) {
-      throw new TypeError("`runtime` and `image` cannot be used together.");
-    }
-
     const credentials = await getCredentials(params);
     const client = new APIClient({
       teamId: credentials.teamId,
       token: credentials.token,
       fetch: params?.fetch,
+      getAuthHeaders: params?.getAuthHeaders,
     });
 
     const privateParams = getPrivateParams(params);
@@ -863,14 +876,15 @@ export class Sandbox implements ExecutionContext {
       ports: params?.ports ?? [],
       timeout: params?.timeout,
       resources: params?.resources,
-      runtime: params?.runtime,
       image: params?.image,
+      architecture: params?.architecture,
       networkPolicy: params?.networkPolicy,
       networkId: params?.networkId,
       env: params?.env,
       tags: params?.tags,
       mounts: toAPIMounts(params?.mounts),
       snapshotExpiration: params?.snapshotExpiration,
+      expiryNotificationLeadTime: params?.expiryNotificationLeadTime,
       keepLastSnapshots: params?.keepLastSnapshots,
       region: params?.region,
       failoverRegions: params?.failoverRegions,
@@ -927,6 +941,7 @@ export class Sandbox implements ExecutionContext {
       teamId: credentials.teamId,
       token: credentials.token,
       fetch: params.fetch,
+      getAuthHeaders: params.getAuthHeaders,
     });
 
     const privateParams = getPrivateParams(params);
@@ -944,6 +959,7 @@ export class Sandbox implements ExecutionContext {
       mounts: toAPIMounts(params.mounts),
       tags: params.tags,
       snapshotExpiration: params.snapshotExpiration,
+      expiryNotificationLeadTime: params.expiryNotificationLeadTime,
       keepLastSnapshots: params.keepLastSnapshots,
       region: params.region,
       failoverRegions: params.failoverRegions,
@@ -978,6 +994,7 @@ export class Sandbox implements ExecutionContext {
       teamId: credentials.teamId,
       token: credentials.token,
       fetch: params.fetch,
+      getAuthHeaders: params.getAuthHeaders,
     });
 
     const privateParams = getPrivateParams(params);
@@ -1043,10 +1060,6 @@ export class Sandbox implements ExecutionContext {
       WithFetchOptions,
   ): Promise<Sandbox> {
     "use step";
-    if (params?.runtime !== undefined && params.image !== undefined) {
-      throw new TypeError("`runtime` and `image` cannot be used together.");
-    }
-
     // No name → always create, fire onCreate.
     if (!params?.name) {
       const sandbox = await Sandbox.create(params);
@@ -1078,6 +1091,7 @@ export class Sandbox implements ExecutionContext {
           teamId: credentials.teamId,
           token: credentials.token,
           fetch: params.fetch,
+          getAuthHeaders: params.getAuthHeaders,
         });
         const privateParams = getPrivateParams(params);
         try {
@@ -1831,8 +1845,8 @@ export class Sandbox implements ExecutionContext {
    * @param opts - Optional abort signal.
    */
   async update(
-    params: {
-      persistent?: boolean;
+    params: WithPrivate<{
+      persistent?: boolean | "processes";
       resources?: { vcpus?: number };
       timeout?: number;
       networkPolicy?: NetworkPolicy;
@@ -1841,6 +1855,12 @@ export class Sandbox implements ExecutionContext {
       tags?: Record<string, string>;
       ports?: number[];
       snapshotExpiration?: number;
+      /**
+       * How long before a session times out, in milliseconds, the
+       * `sandbox.session.expiring` webhook is sent. Takes effect from the next
+       * session.
+       */
+      expiryNotificationLeadTime?: number;
       keepLastSnapshots?: {
         count: number;
         expiration?: number;
@@ -1850,7 +1870,7 @@ export class Sandbox implements ExecutionContext {
       region?: SandboxRegion;
       failoverRegions?: SandboxRegion[];
       mounts?: SandboxMounts;
-    },
+    }>,
     opts?: { signal?: AbortSignal },
   ): Promise<void> {
     "use step";
@@ -1901,12 +1921,14 @@ export class Sandbox implements ExecutionContext {
       tags: params.tags,
       ports: params.ports,
       snapshotExpiration: params.snapshotExpiration,
+      expiryNotificationLeadTime: params.expiryNotificationLeadTime,
       keepLastSnapshots: params.keepLastSnapshots,
       currentSnapshotId: params.currentSnapshotId,
       region: params.region,
       failoverRegions: params.failoverRegions,
       mounts: toAPIMounts(params.mounts),
       signal: opts?.signal,
+      ...getPrivateParams(params),
     });
     this.sandbox = response.json.sandbox;
     if (params.ports !== undefined && response.json.routes) {
