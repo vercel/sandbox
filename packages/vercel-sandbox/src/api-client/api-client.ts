@@ -27,6 +27,7 @@ import {
   type CommandData,
 } from "./validators.js";
 import { APIError, StreamError } from "./api-error.js";
+import type { AuthHeadersProvider } from "./auth-headers.js";
 import { FileWriter } from "./file-writer.js";
 import { VERSION } from "../version.js";
 import { consumeReadable } from "../utils/consume-readable.js";
@@ -152,6 +153,11 @@ function decodeUnverifiedToken(token: string): Claims | null {
 
 export interface WithFetchOptions {
   fetch?: typeof globalThis.fetch;
+  /**
+   * Builds the headers that authenticate each API request, retries included,
+   * such as a DPoP proof. When set, `token` isn't sent.
+   */
+  getAuthHeaders?: AuthHeadersProvider;
 }
 
 export class APIClient extends BaseClient {
@@ -168,6 +174,7 @@ export class APIClient extends BaseClient {
     teamId: string;
     token: string;
     fetch?: typeof globalThis.fetch;
+    getAuthHeaders?: AuthHeadersProvider;
   }) {
     super({
       // Call the API host directly: `vercel.com/api` adds an extra edge hop.
@@ -175,12 +182,17 @@ export class APIClient extends BaseClient {
       token: params.token,
       debug: false,
       fetch: params.fetch,
+      getAuthHeaders: params.getAuthHeaders,
     });
 
     this.teamId = params.teamId;
     this.isJwtToken = false;
 
-    const claims = decodeUnverifiedToken(params.token);
+    // An OIDC token is refreshed before each request, which doesn't apply
+    // when `getAuthHeaders` authenticates instead.
+    const claims = params.getAuthHeaders
+      ? null
+      : decodeUnverifiedToken(params.token);
     if (claims) {
       this.isJwtToken = true;
       this.projectId = claims.project_id;
@@ -293,7 +305,7 @@ export class APIClient extends BaseClient {
         | { type: "snapshot"; snapshotId: string };
       timeout?: number;
       resources?: { vcpus: number };
-      persistent?: boolean;
+      persistent?: boolean | "processes";
       image?: string;
       architecture?: SandboxArchitecture;
       networkPolicy?: NetworkPolicy;
@@ -357,7 +369,7 @@ export class APIClient extends BaseClient {
       ports?: number[];
       timeout?: number;
       resources?: { vcpus: number };
-      persistent?: boolean;
+      persistent?: boolean | "processes";
       image?: string;
       networkPolicy?: NetworkPolicy;
       networkId?: string;
@@ -1219,29 +1231,32 @@ export class APIClient extends BaseClient {
     );
   }
 
-  async updateSandbox(params: {
-    name: string;
-    projectId: string;
-    persistent?: boolean;
-    resources?: { vcpus?: number; memory?: number };
-    timeout?: number;
-    networkPolicy?: NetworkPolicy;
-    networkId?: string | null;
-    tags?: Record<string, string>;
-    ports?: number[];
-    snapshotExpiration?: number;
-    expiryNotificationLeadTime?: number;
-    keepLastSnapshots?: {
-      count: number;
-      expiration?: number;
-      deleteEvicted?: boolean;
-    } | null;
-    currentSnapshotId?: string;
-    region?: SandboxRegion;
-    failoverRegions?: SandboxRegion[];
-    mounts?: SandboxMetaData["mounts"];
-    signal?: AbortSignal;
-  }) {
+  async updateSandbox(
+    params: WithPrivate<{
+      name: string;
+      projectId: string;
+      persistent?: boolean | "processes";
+      resources?: { vcpus?: number; memory?: number };
+      timeout?: number;
+      networkPolicy?: NetworkPolicy;
+      networkId?: string | null;
+      tags?: Record<string, string>;
+      ports?: number[];
+      snapshotExpiration?: number;
+      expiryNotificationLeadTime?: number;
+      keepLastSnapshots?: {
+        count: number;
+        expiration?: number;
+        deleteEvicted?: boolean;
+      } | null;
+      currentSnapshotId?: string;
+      region?: SandboxRegion;
+      failoverRegions?: SandboxRegion[];
+      mounts?: SandboxMetaData["mounts"];
+      signal?: AbortSignal;
+    }>,
+  ) {
+    const privateParams = getPrivateParams(params);
     return parseOrThrow(
       UpdateSandboxResponse,
       await this.request(`/v2/sandboxes/${encodeURIComponent(params.name)}`, {
@@ -1266,6 +1281,7 @@ export class APIClient extends BaseClient {
           region: params.region,
           failoverRegions: params.failoverRegions,
           mounts: params.mounts,
+          ...privateParams,
         }),
         signal: params.signal,
       }),

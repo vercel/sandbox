@@ -154,7 +154,7 @@ export interface BaseCreateSandboxParams {
   /**
    * Enable or disable automatic restore of the filesystem between sessions.
    */
-  persistent?: boolean;
+  persistent?: boolean | "processes";
   /**
    * Vercel managed credentials injected into the sandbox network policy.
    *
@@ -736,6 +736,7 @@ export class Sandbox implements ExecutionContext {
       teamId: credentials.teamId,
       token: credentials.token,
       fetch: params?.fetch,
+      getAuthHeaders: params?.getAuthHeaders,
     });
     const fetchPage = async (cursor?: string) => {
       const response = await client.listSandboxes<Tags>({
@@ -824,6 +825,7 @@ export class Sandbox implements ExecutionContext {
       teamId: credentials.teamId,
       token: credentials.token,
       fetch: params?.fetch,
+      getAuthHeaders: params?.getAuthHeaders,
     });
 
     const privateParams = getPrivateParams(params);
@@ -898,6 +900,7 @@ export class Sandbox implements ExecutionContext {
       teamId: credentials.teamId,
       token: credentials.token,
       fetch: params.fetch,
+      getAuthHeaders: params.getAuthHeaders,
     });
 
     const privateParams = getPrivateParams(params);
@@ -950,6 +953,7 @@ export class Sandbox implements ExecutionContext {
       teamId: credentials.teamId,
       token: credentials.token,
       fetch: params.fetch,
+      getAuthHeaders: params.getAuthHeaders,
     });
 
     const privateParams = getPrivateParams(params);
@@ -1046,6 +1050,7 @@ export class Sandbox implements ExecutionContext {
           teamId: credentials.teamId,
           token: credentials.token,
           fetch: params.fetch,
+          getAuthHeaders: params.getAuthHeaders,
         });
         const privateParams = getPrivateParams(params);
         try {
@@ -1799,8 +1804,8 @@ export class Sandbox implements ExecutionContext {
    * @param opts - Optional abort signal.
    */
   async update(
-    params: {
-      persistent?: boolean;
+    params: WithPrivate<{
+      persistent?: boolean | "processes";
       resources?: { vcpus?: number };
       timeout?: number;
       networkPolicy?: NetworkPolicy;
@@ -1824,7 +1829,7 @@ export class Sandbox implements ExecutionContext {
       region?: SandboxRegion;
       failoverRegions?: SandboxRegion[];
       mounts?: SandboxMounts;
-    },
+    }>,
     opts?: { signal?: AbortSignal },
   ): Promise<void> {
     "use step";
@@ -1882,6 +1887,7 @@ export class Sandbox implements ExecutionContext {
       failoverRegions: params.failoverRegions,
       mounts: toAPIMounts(params.mounts),
       signal: opts?.signal,
+      ...getPrivateParams(params),
     });
     this.sandbox = response.json.sandbox;
     if (params.ports !== undefined && response.json.routes) {
