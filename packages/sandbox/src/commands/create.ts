@@ -2,7 +2,7 @@ import { commandMetadata } from "../command-metadata";
 import * as cmd from "cmd-ts";
 import { isatty } from "node:tty";
 import ms from "ms";
-import { runtime } from "../args/runtime";
+import { architecture } from "../args/architecture";
 import { timeout } from "../args/timeout";
 import { vcpus } from "../args/vcpus";
 import chalk from "chalk";
@@ -47,13 +47,13 @@ export const args = {
     description:
       "Disable automatic restore of the filesystem between sessions.",
   }),
-  runtime,
   image: cmd.option({
     long: "image",
     description:
       "A Vercel Container Registry (VCR) image name and optional tag or sha to start the sandbox from (e.g. my-repo, my-repo:v1).",
     type: cmd.optional(cmd.string),
   }),
+  architecture,
   timeout,
   vcpus,
   ports: publishPorts,
@@ -148,8 +148,8 @@ export const create = cmd.command({
       nonPersistent,
       ports,
       scope,
-      runtime,
       image,
+      architecture,
       timeout,
       vcpus,
       silent,
@@ -174,13 +174,9 @@ export const create = cmd.command({
     };
     const launcher = agent ? agents[agent] : undefined;
     if (agent) {
-      if (
-        runtime !== undefined ||
-        image !== undefined ||
-        snapshot !== undefined
-      ) {
+      if (image !== undefined || snapshot !== undefined) {
         throw new Error(
-          `sandbox create ${agent} cannot be combined with --runtime, --image, or --snapshot.`,
+          `sandbox create ${agent} cannot be combined with --image or --snapshot.`,
         );
       }
       if (!isatty(0) || !isatty(1)) {
@@ -189,8 +185,8 @@ export const create = cmd.command({
         );
       }
     }
-    if (runtime !== undefined && image !== undefined) {
-      throw new Error("--runtime and --image cannot be used together.");
+    if (architecture !== undefined && snapshot !== undefined) {
+      throw new Error("--architecture cannot be used with --snapshot.");
     }
     const { credentials, source, explicitOptions } =
       await buildCredentials(input);
@@ -228,12 +224,10 @@ export const create = cmd.command({
     });
 
     const selectedImage = agent ? "vercel/sandbox/universal" : image;
-    const runtimeOptions =
+    const imageOptions =
       selectedImage !== undefined
-        ? { image: selectedImage }
-        : runtime !== undefined
-          ? { runtime }
-          : {};
+        ? { image: selectedImage, architecture }
+        : { architecture };
 
     const persistent = !nonPersistent;
     const resources = vcpus ? { vcpus } : undefined;
@@ -271,7 +265,7 @@ export const create = cmd.command({
           projectId: scope.project,
           token: scope.token,
           ports,
-          ...runtimeOptions,
+          ...imageOptions,
           ...(source && { source }),
           timeout: ms(timeout),
           resources,
