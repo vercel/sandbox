@@ -1,3 +1,5 @@
+import { withAuthHeaders } from "@vercel/sandbox";
+import { authHeadersFor } from "../auth-headers";
 import { fail } from "./fail";
 import { printable } from "./printable";
 
@@ -15,7 +17,12 @@ export async function hasProjectBounds(options: {
   project: string;
   fetch?: typeof globalThis.fetch;
 }): Promise<boolean> {
-  const { token, team, project, fetch = globalThis.fetch } = options;
+  const { token, team, project } = options;
+  const getAuthHeaders = authHeadersFor(token);
+  const rawFetch = options.fetch ?? globalThis.fetch;
+  const fetch = getAuthHeaders
+    ? withAuthHeaders(rawFetch, getAuthHeaders)
+    : rawFetch;
   const url = new URL(
     `/v1/git-credential-broker/projects/${encodeURIComponent(project)}/bounds`,
     API_URL,
@@ -25,7 +32,7 @@ export async function hasProjectBounds(options: {
   let bounds: unknown;
   try {
     const response = await fetch(url, {
-      headers: { authorization: `Bearer ${token}` },
+      headers: getAuthHeaders ? {} : { authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS),
     });
     if (response.ok) {
