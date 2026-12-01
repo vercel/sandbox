@@ -24,13 +24,11 @@ export async function inferScope({
   token,
   getAuthHeaders,
   team,
-  project,
   canUseDefaultProject = true,
 }: {
   token: string;
   getAuthHeaders?: AuthHeadersProvider;
   team?: string;
-  project?: string;
   canUseDefaultProject?: boolean;
 }): Promise<InferredScope> {
   // If the token is a JWT (OIDC token), extract scope from its claims
@@ -40,11 +38,6 @@ export async function inferScope({
     const data = await inferFromJwt(jwt.data);
     debug("Using scope from OIDC JWT", data);
     return data;
-  }
-
-  if (team && project) {
-    debug("Using the given team and project", { owner: team, project });
-    return { owner: team, project };
   }
 
   const projectJson = readProjectConfiguration(process.cwd());

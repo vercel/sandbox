@@ -1,6 +1,9 @@
 import { scope } from "../../src/args/scope.ts";
 import { describe, test, expect, expectTypeOf, beforeEach, vi } from "vitest";
 import * as cmd from "cmd-ts";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 vi.mock("@vercel/oidc", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@vercel/oidc")>();
@@ -104,6 +107,39 @@ describe("scope", () => {
         project: "prj_from_flag",
       });
     });
+
+    test.each([
+      {
+        variable: "VERCEL_PROJECT_ID",
+        value: "prj_from_env",
+        expected: { team: "team_from_link", project: "prj_from_env" },
+      },
+      {
+        variable: "VERCEL_ORG_ID",
+        value: "team_from_env",
+        expected: { team: "team_from_env", project: "prj_from_link" },
+      },
+    ])(
+      "keeps $variable and takes the rest from the linked directory",
+      async ({ variable, value, expected }) => {
+        const directory = mkdtempSync(join(tmpdir(), "linked-"));
+        mkdirSync(join(directory, ".vercel"));
+        writeFileSync(
+          join(directory, ".vercel", "project.json"),
+          JSON.stringify({
+            orgId: "team_from_link",
+            projectId: "prj_from_link",
+          }),
+        );
+        const cwd = vi.spyOn(process, "cwd").mockReturnValue(directory);
+        process.env[variable] = value;
+
+        const result = await cmd.run(command, []).finally(() => {
+          cwd.mockRestore();
+        });
+        expect(result.scope).toMatchObject(expected);
+      },
+    );
 
     test("fails without a project instead of using the default project", async () => {
       process.env.VERCEL_ORG_ID = "team_from_env";

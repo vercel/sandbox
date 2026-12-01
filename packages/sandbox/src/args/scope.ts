@@ -102,6 +102,12 @@ export const scope: ArgParser<{
       return teamId;
     }
 
+    const environment = isEnvironmentToken(t.value)
+      ? getEnvironmentCredentials()
+      : undefined;
+    projectId.value ??= environment?.projectId;
+    teamId.value ??= environment?.teamId;
+
     let projectSlug: string | undefined;
     let teamSlug: string | undefined;
 
@@ -109,16 +115,12 @@ export const scope: ArgParser<{
       typeof projectId.value === "undefined" ||
       typeof teamId.value === "undefined"
     ) {
-      const environment = isEnvironmentToken(t.value)
-        ? getEnvironmentCredentials()
-        : undefined;
       try {
         const scope = await withFreshAuthRetry(() =>
           inferScope({
             token: t.value,
             getAuthHeaders: authHeadersFor(t.value),
-            team: teamId.value ?? environment?.teamId,
-            project: projectId.value ?? environment?.projectId,
+            team: teamId.value,
             canUseDefaultProject: !environment,
           }),
         );
