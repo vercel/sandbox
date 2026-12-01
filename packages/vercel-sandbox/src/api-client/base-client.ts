@@ -12,6 +12,7 @@ export interface RequestParams extends RequestInit {
   onRetry?(error: any, options: RequestOptions): void;
   query?: Record<string, number | string | null | undefined | string[]>;
   retry?: Partial<RetryOptions>;
+  rateLimitsOnly?: boolean;
 }
 
 const DEFAULT_AGENT = new Agent({

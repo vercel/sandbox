@@ -357,6 +357,7 @@ export class APIClient extends BaseClient {
           ...privateParams,
         }),
         signal: params.signal,
+        rateLimitsOnly: true,
       }),
     );
   }
@@ -418,6 +419,7 @@ export class APIClient extends BaseClient {
             ...privateParams,
           }),
           signal: params.signal,
+          rateLimitsOnly: true,
         },
       ),
     );
