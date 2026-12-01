@@ -24,11 +24,10 @@ import {
   SandboxAndSessionResponse,
   SandboxesPaginationResponse,
   UpdateSandboxResponse,
-  DrivesResponse,
-  DriveResponse,
   type CommandData,
 } from "./validators.js";
 import { APIError, StreamError } from "./api-error.js";
+import type { AuthHeadersProvider } from "./auth-headers.js";
 import { FileWriter } from "./file-writer.js";
 import { VERSION } from "../version.js";
 import { consumeReadable } from "../utils/consume-readable.js";
@@ -42,7 +41,7 @@ import { NetworkPolicy } from "../network-policy.js";
 import { toAPINetworkPolicy } from "../utils/network-policy.js";
 import { getPrivateParams, WithPrivate } from "../utils/types.js";
 import { detectAgentName } from "../utils/detect-agent.js";
-import type { RUNTIMES, SandboxRegion } from "../constants.js";
+import type { SandboxArchitecture, SandboxRegion } from "../constants.js";
 import type { SandboxCredentials } from "../sandbox.js";
 import type { SandboxMetaData } from "./validators.js";
 import { withRetry } from "./with-retry.js";
@@ -78,7 +77,11 @@ const stdinMaybeWrittenErrors = new WeakSet<object>();
  * earlier attempt of the same request may have been applied before it failed.
  */
 export function stdinMayHaveBeenWritten(error: unknown) {
-  return typeof error === "object" && error !== null && stdinMaybeWrittenErrors.has(error);
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    stdinMaybeWrittenErrors.has(error)
+  );
 }
 
 async function parseStdinResponse(response: Response, maybeApplied = false) {
@@ -150,6 +153,11 @@ function decodeUnverifiedToken(token: string): Claims | null {
 
 export interface WithFetchOptions {
   fetch?: typeof globalThis.fetch;
+  /**
+   * Builds the headers that authenticate each API request, retries included,
+   * such as a DPoP proof. When set, `token` isn't sent.
+   */
+  getAuthHeaders?: AuthHeadersProvider;
 }
 
 export class APIClient extends BaseClient {
@@ -166,6 +174,7 @@ export class APIClient extends BaseClient {
     teamId: string;
     token: string;
     fetch?: typeof globalThis.fetch;
+    getAuthHeaders?: AuthHeadersProvider;
   }) {
     super({
       // Call the API host directly: `vercel.com/api` adds an extra edge hop.
@@ -173,12 +182,17 @@ export class APIClient extends BaseClient {
       token: params.token,
       debug: false,
       fetch: params.fetch,
+      getAuthHeaders: params.getAuthHeaders,
     });
 
     this.teamId = params.teamId;
     this.isJwtToken = false;
 
-    const claims = decodeUnverifiedToken(params.token);
+    // An OIDC token is refreshed before each request, which doesn't apply
+    // when `getAuthHeaders` authenticates instead.
+    const claims = params.getAuthHeaders
+      ? null
+      : decodeUnverifiedToken(params.token);
     if (claims) {
       this.isJwtToken = true;
       this.projectId = claims.project_id;
@@ -291,14 +305,15 @@ export class APIClient extends BaseClient {
         | { type: "snapshot"; snapshotId: string };
       timeout?: number;
       resources?: { vcpus: number };
-      persistent?: boolean;
-      runtime?: RUNTIMES | (string & {});
+      persistent?: boolean | "processes";
       image?: string;
+      architecture?: SandboxArchitecture;
       networkPolicy?: NetworkPolicy;
       networkId?: string;
       env?: Record<string, string>;
       tags?: Record<string, string>;
       snapshotExpiration?: number;
+      expiryNotificationLeadTime?: number;
       keepLastSnapshots?: {
         count: number;
         expiration?: number;
@@ -312,11 +327,9 @@ export class APIClient extends BaseClient {
     }>,
   ) {
     const privateParams = getPrivateParams(params);
-    const endpoint =
-      params.runtime === undefined ? "/v3/sandboxes" : "/v2/sandboxes";
     return parseOrThrow(
       SandboxAndSessionResponse,
-      await this.request(endpoint, {
+      await this.request("/v3/sandboxes", {
         method: "POST",
         body: JSON.stringify({
           projectId: params.projectId,
@@ -324,8 +337,8 @@ export class APIClient extends BaseClient {
           source: params.source,
           timeout: params.timeout,
           resources: params.resources,
-          runtime: params.runtime,
           image: params.image,
+          architecture: params.architecture,
           name: params.name,
           persistent: params.persistent,
           networkPolicy: params.networkPolicy
@@ -335,6 +348,7 @@ export class APIClient extends BaseClient {
           env: params.env,
           tags: params.tags,
           snapshotExpiration: params.snapshotExpiration,
+          expiryNotificationLeadTime: params.expiryNotificationLeadTime,
           keepLastSnapshots: params.keepLastSnapshots,
           mounts: params.mounts,
           region: params.region,
@@ -355,7 +369,7 @@ export class APIClient extends BaseClient {
       ports?: number[];
       timeout?: number;
       resources?: { vcpus: number };
-      persistent?: boolean;
+      persistent?: boolean | "processes";
       image?: string;
       networkPolicy?: NetworkPolicy;
       networkId?: string;
@@ -363,6 +377,7 @@ export class APIClient extends BaseClient {
       mounts?: SandboxMetaData["mounts"];
       tags?: Record<string, string>;
       snapshotExpiration?: number;
+      expiryNotificationLeadTime?: number;
       keepLastSnapshots?: {
         count: number;
         expiration?: number;
@@ -396,6 +411,7 @@ export class APIClient extends BaseClient {
             mounts: params.mounts,
             tags: params.tags,
             snapshotExpiration: params.snapshotExpiration,
+            expiryNotificationLeadTime: params.expiryNotificationLeadTime,
             keepLastSnapshots: params.keepLastSnapshots,
             region: params.region,
             failoverRegions: params.failoverRegions,
@@ -793,94 +809,6 @@ export class APIClient extends BaseClient {
         method: "GET",
         signal: params.signal,
       }),
-    );
-  }
-
-  async listDrives(params: {
-    projectId: string;
-    limit?: number;
-    cursor?: string;
-    sortBy?: "createdAt" | "updatedAt" | "name";
-    sortOrder?: "asc" | "desc";
-    namePrefix?: string;
-    signal?: AbortSignal;
-  }) {
-    return parseOrThrow(
-      DrivesResponse,
-      await this.request(`/v2/sandboxes/drives`, {
-        query: {
-          projectId: params.projectId,
-          limit: params.limit,
-          cursor: params.cursor,
-          sortBy: params.sortBy,
-          sortOrder: params.sortOrder,
-          namePrefix: params.namePrefix,
-        },
-        method: "GET",
-        signal: params.signal,
-      }),
-    );
-  }
-
-  async getDrive(params: {
-    projectId: string;
-    name: string;
-    signal?: AbortSignal;
-  }) {
-    return parseOrThrow(
-      DriveResponse,
-      await this.request(
-        `/v2/sandboxes/drives/${encodeURIComponent(params.name)}`,
-        {
-          method: "GET",
-          query: { projectId: params.projectId },
-          signal: params.signal,
-        },
-      ),
-    );
-  }
-
-  async getOrCreateDrive(params: {
-    projectId: string;
-    name: string;
-    region?: string;
-    maxSizeBytes?: number;
-    signal?: AbortSignal;
-  }) {
-    return parseOrThrow(
-      DriveResponse,
-      await this.request(
-        `/v2/sandboxes/drives/${encodeURIComponent(params.name)}`,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            projectId: params.projectId,
-            region: params.region,
-            maxSizeBytes: params.maxSizeBytes,
-          }),
-          signal: params.signal,
-        },
-      ),
-    );
-  }
-
-  async forkDrive(params: {
-    projectId: string;
-    name: string;
-    forkName: string;
-    signal?: AbortSignal;
-  }) {
-    return parseOrThrow(
-      DriveResponse,
-      await this.request(
-        `/v2/sandboxes/drives/${encodeURIComponent(params.name)}/fork`,
-        {
-          method: "POST",
-          query: { projectId: params.projectId },
-          body: JSON.stringify({ name: params.forkName }),
-          signal: params.signal,
-        },
-      ),
     );
   }
 
@@ -1303,46 +1231,32 @@ export class APIClient extends BaseClient {
     );
   }
 
-  async deleteDrive(params: {
-    projectId: string;
-    name: string;
-    signal?: AbortSignal;
-  }) {
-    const url = `/v2/sandboxes/drives/${encodeURIComponent(params.name)}`;
-    return parseOrThrow(
-      DriveResponse,
-      await this.request(url, {
-        method: "DELETE",
-        query: {
-          projectId: params.projectId,
-        },
-        signal: params.signal,
-      }),
-    );
-  }
-
-  async updateSandbox(params: {
-    name: string;
-    projectId: string;
-    persistent?: boolean;
-    resources?: { vcpus?: number; memory?: number };
-    timeout?: number;
-    networkPolicy?: NetworkPolicy;
-    networkId?: string | null;
-    tags?: Record<string, string>;
-    ports?: number[];
-    snapshotExpiration?: number;
-    keepLastSnapshots?: {
-      count: number;
-      expiration?: number;
-      deleteEvicted?: boolean;
-    } | null;
-    currentSnapshotId?: string;
-    region?: SandboxRegion;
-    failoverRegions?: SandboxRegion[];
-    mounts?: SandboxMetaData["mounts"];
-    signal?: AbortSignal;
-  }) {
+  async updateSandbox(
+    params: WithPrivate<{
+      name: string;
+      projectId: string;
+      persistent?: boolean | "processes";
+      resources?: { vcpus?: number; memory?: number };
+      timeout?: number;
+      networkPolicy?: NetworkPolicy;
+      networkId?: string | null;
+      tags?: Record<string, string>;
+      ports?: number[];
+      snapshotExpiration?: number;
+      expiryNotificationLeadTime?: number;
+      keepLastSnapshots?: {
+        count: number;
+        expiration?: number;
+        deleteEvicted?: boolean;
+      } | null;
+      currentSnapshotId?: string;
+      region?: SandboxRegion;
+      failoverRegions?: SandboxRegion[];
+      mounts?: SandboxMetaData["mounts"];
+      signal?: AbortSignal;
+    }>,
+  ) {
+    const privateParams = getPrivateParams(params);
     return parseOrThrow(
       UpdateSandboxResponse,
       await this.request(`/v2/sandboxes/${encodeURIComponent(params.name)}`, {
@@ -1361,11 +1275,13 @@ export class APIClient extends BaseClient {
           tags: params.tags,
           ports: params.ports,
           snapshotExpiration: params.snapshotExpiration,
+          expiryNotificationLeadTime: params.expiryNotificationLeadTime,
           keepLastSnapshots: params.keepLastSnapshots,
           currentSnapshotId: params.currentSnapshotId,
           region: params.region,
           failoverRegions: params.failoverRegions,
           mounts: params.mounts,
+          ...privateParams,
         }),
         signal: params.signal,
       }),
