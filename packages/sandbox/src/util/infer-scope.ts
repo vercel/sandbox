@@ -24,10 +24,14 @@ export async function inferScope({
   token,
   getAuthHeaders,
   team,
+  project,
+  canUseDefaultProject = true,
 }: {
   token: string;
   getAuthHeaders?: AuthHeadersProvider;
   team?: string;
+  project?: string;
+  canUseDefaultProject?: boolean;
 }): Promise<InferredScope> {
   // If the token is a JWT (OIDC token), extract scope from its claims
   const jwt = z.jwt().safeParse(token);
@@ -38,6 +42,11 @@ export async function inferScope({
     return data;
   }
 
+  if (team && project) {
+    debug("Using the given team and project", { owner: team, project });
+    return { owner: team, project };
+  }
+
   const projectJson = readProjectConfiguration(process.cwd());
   if (projectJson) {
     debug("Using scope from project configuration", {
@@ -45,6 +54,10 @@ export async function inferScope({
       project: projectJson.projectId,
     });
     return { owner: projectJson.orgId, project: projectJson.projectId };
+  }
+
+  if (!canUseDefaultProject) {
+    throw new Error("No team and project were given for VERCEL_TOKEN.");
   }
 
   debug("trying to infer scope from API token", { team });

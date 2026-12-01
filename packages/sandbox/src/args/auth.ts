@@ -7,7 +7,10 @@ import {
   AccessTokenMissingError,
   RefreshAccessTokenFailedError,
 } from "@vercel/oidc";
-import { getAuth } from "@vercel/sandbox/dist/auth/index.js";
+import {
+  getAuth,
+  getEnvironmentCredentials,
+} from "@vercel/sandbox/dist/auth/index.js";
 import { hasAuthHeadersProvider } from "../auth-headers";
 
 const debug = createDebugger("sandbox:args:auth");
@@ -27,10 +30,16 @@ function markTokenAsFresh(): void {
   freshTokenAcquiredAt = Date.now();
 }
 
+let environmentToken: string | undefined;
+
+export function isEnvironmentToken(token: string): boolean {
+  return token === environmentToken;
+}
+
 export const token = cmd.option({
   long: "token",
   description:
-    "A Vercel authentication token. If not provided, will use the token stored in your system from `VERCEL_AUTH_TOKEN` or will start a log in process.",
+    "A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a log in process.",
   type: {
     ...cmd.string,
     displayName: "pat_or_oidc",
@@ -72,6 +81,20 @@ export const token = cmd.option({
           error instanceof AccessTokenMissingError ||
           error instanceof RefreshAccessTokenFailedError
         ) {
+          environmentToken = getEnvironmentCredentials().token;
+          if (environmentToken) {
+            return environmentToken;
+          }
+          if (["1", "true"].includes(process.env.CI ?? "")) {
+            throw new Error(
+              [
+                `No Vercel authentication token found.`,
+                `${chalk.bold("hint:")} Set VERCEL_TOKEN or VERCEL_AUTH_TOKEN, or pass --token.`,
+                "╰▶ Docs: https://vercel.com/docs/vercel-sandbox/cli-reference#authentication",
+              ].join("\n"),
+              { cause: error },
+            );
+          }
           debug(
             `CLI token unavailable (${error.name}), prompting for login...`,
           );

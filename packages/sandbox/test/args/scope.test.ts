@@ -2,12 +2,29 @@ import { scope } from "../../src/args/scope.ts";
 import { describe, test, expect, expectTypeOf, beforeEach, vi } from "vitest";
 import * as cmd from "cmd-ts";
 
-vi.mock("@vercel/oidc", () => ({
-  getVercelOidcToken: vi.fn(),
-}));
+vi.mock("@vercel/oidc", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@vercel/oidc")>();
+  return {
+    ...actual,
+    getVercelOidcToken: vi.fn(),
+    getVercelToken: vi.fn(async () => {
+      throw new actual.AccessTokenMissingError();
+    }),
+  };
+});
 
 vi.mock("../../src/commands/login", () => ({
   login: { handler: vi.fn() },
+}));
+
+vi.mock("@vercel/sandbox/dist/auth/index.js", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@vercel/sandbox/dist/auth/index.js")
+  >()),
+  inferScope: vi.fn(async () => ({
+    teamId: "team_default",
+    projectId: "prj_default",
+  })),
 }));
 
 describe("scope", () => {
@@ -50,6 +67,66 @@ describe("scope", () => {
       token: "123",
       projectSlug: undefined,
       teamSlug: undefined,
+    });
+  });
+
+  describe("with VERCEL_TOKEN and no other credential", () => {
+    beforeEach(() => {
+      delete process.env.VERCEL_AUTH_TOKEN;
+      delete process.env.VERCEL_OIDC_TOKEN;
+      delete process.env.VERCEL_TEAM_ID;
+      delete process.env.VERCEL_ORG_ID;
+      delete process.env.VERCEL_PROJECT_ID;
+      process.env.VERCEL_TOKEN = "token-from-ci";
+    });
+
+    test.each(["VERCEL_ORG_ID", "VERCEL_TEAM_ID"])(
+      "takes the team from %s and the project from VERCEL_PROJECT_ID",
+      async (teamVariable) => {
+        process.env[teamVariable] = "team_from_env";
+        process.env.VERCEL_PROJECT_ID = "prj_from_env";
+
+        const result = await cmd.run(command, []);
+        expect(result.scope).toMatchObject({
+          token: "token-from-ci",
+          team: "team_from_env",
+          project: "prj_from_env",
+        });
+      },
+    );
+
+    test("pairs --project with VERCEL_ORG_ID", async () => {
+      process.env.VERCEL_ORG_ID = "team_from_env";
+
+      const result = await cmd.run(command, ["--project=prj_from_flag"]);
+      expect(result.scope).toMatchObject({
+        team: "team_from_env",
+        project: "prj_from_flag",
+      });
+    });
+
+    test("fails without a project instead of using the default project", async () => {
+      process.env.VERCEL_ORG_ID = "team_from_env";
+
+      const result = await cmd.runSafely(command, []);
+      expect(result).toMatchObject({
+        _tag: "error",
+        error: {
+          config: { message: expect.stringContaining("VERCEL_PROJECT_ID") },
+        },
+      });
+    });
+  });
+
+  test("keeps the default project for a token passed as --token", async () => {
+    process.env.VERCEL_TOKEN = "token-from-flag";
+    process.env.VERCEL_ORG_ID = "team_from_env";
+    process.env.VERCEL_PROJECT_ID = "prj_from_env";
+
+    const result = await cmd.run(command, ["--token=token-from-flag"]);
+    expect(result.scope).toMatchObject({
+      team: "team_default",
+      project: "prj_default",
     });
   });
 
