@@ -1,5 +1,32 @@
 # @vercel/sandbox-mock
 
+## 5.1.0
+
+### Patch Changes
+
+- `persistent` also accepts `"processes"`, which makes the sandbox persistent and keeps its running processes across a stop. It is in beta and needs to be enabled for the team. ([#510](https://github.com/vercel/sandbox/pull/510))
+
+- Updated dependencies [[`a6f070c49152e102971784bbf09244cc0b729f8c`](https://github.com/vercel/sandbox/commit/a6f070c49152e102971784bbf09244cc0b729f8c), [`17d9e55969707cd8843052202381deeef551e9c1`](https://github.com/vercel/sandbox/commit/17d9e55969707cd8843052202381deeef551e9c1), [`e95861103334a9181bc8e08cab72629ac53834b6`](https://github.com/vercel/sandbox/commit/e95861103334a9181bc8e08cab72629ac53834b6), [`a6f070c49152e102971784bbf09244cc0b729f8c`](https://github.com/vercel/sandbox/commit/a6f070c49152e102971784bbf09244cc0b729f8c)]:
+  - @vercel/sandbox@5.1.0
+
+## 5.0.0
+
+### Patch Changes
+
+- Updated dependencies [[`167463512cf80b578e15d2249ec0c8aabb8242de`](https://github.com/vercel/sandbox/commit/167463512cf80b578e15d2249ec0c8aabb8242de), [`0ae2eb6fc7eb7ccf703243f64f3bcadb87d9cf9f`](https://github.com/vercel/sandbox/commit/0ae2eb6fc7eb7ccf703243f64f3bcadb87d9cf9f), [`77bb22eb1df4397c7a128081f610f3f6bedc2aa7`](https://github.com/vercel/sandbox/commit/77bb22eb1df4397c7a128081f610f3f6bedc2aa7), [`72d0910f9481dc70c3831fc4fe73c8e5f329b3b2`](https://github.com/vercel/sandbox/commit/72d0910f9481dc70c3831fc4fe73c8e5f329b3b2)]:
+  - @vercel/sandbox@5.0.0
+
+## 4.1.0
+
+### Minor Changes
+
+- Re-export the `Drive` class from the new standalone `@vercel/drives` package ([#497](https://github.com/vercel/sandbox/pull/497))
+
+### Patch Changes
+
+- Updated dependencies [[`52fcb6b3436ca3adf932eb1c515d62913c112978`](https://github.com/vercel/sandbox/commit/52fcb6b3436ca3adf932eb1c515d62913c112978)]:
+  - @vercel/sandbox@4.1.0
+
 ## 4.0.0
 
 ### Minor Changes
