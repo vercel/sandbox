@@ -10,7 +10,7 @@ export function getEnvironmentCredentials(): {
   return {
     token: process.env.VERCEL_TOKEN || undefined,
     teamId:
-      process.env.VERCEL_TEAM_ID || process.env.VERCEL_ORG_ID || undefined,
+      process.env.VERCEL_ORG_ID || process.env.VERCEL_TEAM_ID || undefined,
     projectId: process.env.VERCEL_PROJECT_ID || undefined,
   };
 }
