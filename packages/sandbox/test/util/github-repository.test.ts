@@ -68,7 +68,9 @@ describe("inferGithubRepository", () => {
       ["upstream", "https://github.com/vercel/web.git"],
       ["origin", "git@github.com:acme/web.git"],
     ]);
-    await expect(inferGithubRepository(directory)).resolves.toBe("acme/web");
+    await expect(inferGithubRepository(directory)).resolves.toEqual({
+      repository: "acme/web",
+    });
   });
 
   test("without origin, uses the one repository the GitHub remotes name", async () => {
@@ -77,7 +79,9 @@ describe("inferGithubRepository", () => {
       ["upstream", "https://github.com/vercel/web.git"],
       ["ssh", "git@github.com:vercel/web.git"],
     ]);
-    await expect(inferGithubRepository(directory)).resolves.toBe("vercel/web");
+    await expect(inferGithubRepository(directory)).resolves.toEqual({
+      repository: "vercel/web",
+    });
   });
 
   test("without origin, does not choose between different GitHub repositories", async () => {
@@ -85,21 +89,28 @@ describe("inferGithubRepository", () => {
       ["upstream", "https://github.com/vercel/web.git"],
       ["fork", "https://github.com/acme/web.git"],
     ]);
-    await expect(inferGithubRepository(directory)).resolves.toBeUndefined();
+    await expect(inferGithubRepository(directory)).resolves.toEqual({
+      reason:
+        "its GitHub remotes name different repositories, and origin is not one of them",
+    });
   });
 
   test("finds nothing when origin is not on GitHub and no other remote is", async () => {
     const directory = repository([
       ["origin", "https://gitlab.com/acme/web.git"],
     ]);
-    await expect(inferGithubRepository(directory)).resolves.toBeUndefined();
+    await expect(inferGithubRepository(directory)).resolves.toEqual({
+      reason: "none of its remotes is on github.com",
+    });
   });
 
   test("finds the repository from a subdirectory", async () => {
     const directory = repository([["origin", "git@github.com:acme/web.git"]]);
     const nested = join(directory, "packages", "app");
     mkdirSync(nested, { recursive: true });
-    await expect(inferGithubRepository(nested)).resolves.toBe("acme/web");
+    await expect(inferGithubRepository(nested)).resolves.toEqual({
+      repository: "acme/web",
+    });
   });
 
   test("finds the repository from a linked worktree", async () => {
@@ -124,7 +135,9 @@ describe("inferGithubRepository", () => {
     directories.push(worktree);
     git("worktree", "add", "--quiet", "--detach", worktree);
 
-    await expect(inferGithubRepository(worktree)).resolves.toBe("acme/web");
+    await expect(inferGithubRepository(worktree)).resolves.toEqual({
+      repository: "acme/web",
+    });
   });
 
   test("never runs a program from the checkout", async () => {
@@ -137,7 +150,9 @@ describe("inferGithubRepository", () => {
     vi.stubEnv("PATH", `.:${process.env.PATH}`);
 
     try {
-      await expect(inferGithubRepository(directory)).resolves.toBe("acme/web");
+      await expect(inferGithubRepository(directory)).resolves.toEqual({
+        repository: "acme/web",
+      });
     } finally {
       vi.unstubAllEnvs();
     }
@@ -159,32 +174,192 @@ describe("inferGithubRepository", () => {
         "",
       ].join("\n"),
     );
-    await expect(inferGithubRepository(directory)).resolves.toBe("vercel/web");
+    await expect(inferGithubRepository(directory)).resolves.toEqual({
+      repository: "vercel/web",
+    });
   });
 
-  test.each(["[include]", '[includeIf "gitdir:~/work/"]'])(
-    "finds nothing when the config pulls in another file with %s",
-    async (section) => {
-      // The other file can define origin, so the remotes here are not the
-      // whole picture and one of them must not be taken for the repository.
+  test("reads an origin written in the dotted form", async () => {
+    // Taking only the quoted form for a remote would skip this origin and
+    // name the upstream repository instead.
+    const directory = repository([]);
+    writeFileSync(
+      join(directory, ".git", "config"),
+      [
+        '[remote "upstream"]',
+        "\turl = https://github.com/vercel/web.git",
+        "[remote.origin]",
+        "\turl = git@github.com:acme/web.git",
+        "",
+      ].join("\n"),
+    );
+    await expect(inferGithubRepository(directory)).resolves.toEqual({
+      repository: "acme/web",
+    });
+  });
+
+  test("finds nothing in a config with a section header it cannot read", async () => {
+    const directory = repository([]);
+    writeFileSync(
+      join(directory, ".git", "config"),
+      [
+        '[remote "origin"]',
+        "\turl = git@github.com:acme/web.git",
+        '[remote "upstream',
+        "\turl = git@github.com:other/repo.git",
+        "",
+      ].join("\n"),
+    );
+    await expect(inferGithubRepository(directory)).resolves.toEqual({
+      reason: "its Git config is not valid",
+    });
+  });
+
+  describe("when the config includes another file", () => {
+    const MAY_CHANGE_REMOTES = {
+      reason: "its Git config includes a file that may change its remotes",
+    };
+
+    /** A repository whose config includes `path` after defining origin. */
+    function including(path: string, section = "[include]"): string {
       const directory = repository([]);
       writeFileSync(
         join(directory, ".git", "config"),
         [
+          '[remote "origin"]',
+          "\turl = git@github.com:acme/web.git",
           section,
-          "\tpath = ../remotes.inc",
-          '[remote "upstream"]',
-          "\turl = https://github.com/vercel/web.git",
+          `\tpath = ${path}`,
           "",
         ].join("\n"),
       );
-      await expect(inferGithubRepository(directory)).resolves.toBeUndefined();
-    },
-  );
+      return directory;
+    }
+
+    test.each(["[include]", '[includeIf "gitdir:~/work/"]'])(
+      "uses the remotes when a file included with %s sets none",
+      async (section) => {
+        // vercel/api includes a checked-in file like this in every clone.
+        const directory = including("../.gitconfig", section);
+        writeFileSync(
+          join(directory, ".gitconfig"),
+          "# Speeds up git status\n[feature]\n\tmanyFiles = true\n",
+        );
+        await expect(inferGithubRepository(directory)).resolves.toEqual({
+          repository: "acme/web",
+        });
+      },
+    );
+
+    test("ignores an included file that does not exist, as Git does", async () => {
+      const directory = including("../missing.inc");
+      await expect(inferGithubRepository(directory)).resolves.toEqual({
+        repository: "acme/web",
+      });
+    });
+
+    test("finds a file included from the home directory", async () => {
+      const home = mkdtempSync(join(tmpdir(), "home-"));
+      directories.push(home);
+      writeFileSync(
+        join(home, "remotes.inc"),
+        '[remote "origin"]\n\turl = git@github.com:other/repo.git\n',
+      );
+      const directory = including("~/remotes.inc");
+      vi.stubEnv("HOME", home);
+      vi.stubEnv("USERPROFILE", home);
+
+      try {
+        await expect(inferGithubRepository(directory)).resolves.toEqual(
+          MAY_CHANGE_REMOTES,
+        );
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    });
+
+    test.each([
+      [
+        "defines a remote",
+        '[remote "origin"]\n\turl = git@github.com:other/repo.git\n',
+      ],
+      [
+        "defines a remote on the line of its section",
+        '[remote "origin"] url = git@github.com:other/repo.git\n',
+      ],
+      [
+        "defines a remote in the dotted form",
+        "[remote.origin]\n\turl = git@github.com:other/repo.git\n",
+      ],
+      [
+        "rewrites URLs",
+        '[url "git@github.com:other/"]\n\tinsteadOf = git@github.com:acme/\n',
+      ],
+      ["includes another file", "[include]\n\tpath = more.inc\n"],
+      [
+        "conditionally includes another file",
+        '[includeIf "onbranch:main"]\n\tpath = more.inc\n',
+      ],
+    ])("finds nothing when the included file %s", async (_, included) => {
+      // Git would use what the included file says, so the remotes in the
+      // main config are not the whole picture.
+      const directory = including("../remotes.inc");
+      writeFileSync(join(directory, "remotes.inc"), included);
+      await expect(inferGithubRepository(directory)).resolves.toEqual(
+        MAY_CHANGE_REMOTES,
+      );
+    });
+
+    test("reads an include path on the line of its section", async () => {
+      const directory = repository([]);
+      writeFileSync(
+        join(directory, ".git", "config"),
+        [
+          '[remote "origin"]',
+          "\turl = git@github.com:acme/web.git",
+          "[include] path = ../remotes.inc",
+          "",
+        ].join("\n"),
+      );
+      writeFileSync(
+        join(directory, "remotes.inc"),
+        '[remote "origin"]\n\turl = git@github.com:other/repo.git\n',
+      );
+      await expect(inferGithubRepository(directory)).resolves.toEqual(
+        MAY_CHANGE_REMOTES,
+      );
+    });
+
+    test.each([
+      ["a directory", "../packages"],
+      ["a device that never ends", "/dev/zero"],
+      ["another user's home directory", "~someone/remotes.inc"],
+      ["a path with an escape", '"..\\\\remotes.inc"'],
+    ])("finds nothing when the included path is %s", async (_, path) => {
+      const directory = including(path);
+      mkdirSync(join(directory, "packages"));
+      await expect(inferGithubRepository(directory)).resolves.toEqual(
+        MAY_CHANGE_REMOTES,
+      );
+    });
+
+    test("finds nothing when the included file is too large to be a config", async () => {
+      const directory = including("../large.inc");
+      writeFileSync(
+        join(directory, "large.inc"),
+        "# padding\n".repeat(200_000),
+      );
+      await expect(inferGithubRepository(directory)).resolves.toEqual(
+        MAY_CHANGE_REMOTES,
+      );
+    });
+  });
 
   test("finds nothing outside a Git repository", async () => {
     const directory = mkdtempSync(join(tmpdir(), "not-a-repository-"));
     directories.push(directory);
-    await expect(inferGithubRepository(directory)).resolves.toBeUndefined();
+    await expect(inferGithubRepository(directory)).resolves.toEqual({
+      reason: "it is not inside a Git repository",
+    });
   });
 });

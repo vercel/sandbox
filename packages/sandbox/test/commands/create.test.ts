@@ -47,7 +47,7 @@ describe("create command", () => {
       routes: [],
     });
     mockHasProjectBounds.mockResolvedValue(true);
-    mockInferGithubRepository.mockResolvedValue("acme/local");
+    mockInferGithubRepository.mockResolvedValue({ repository: "acme/local" });
     process.env.VERCEL_AUTH_TOKEN = "tok";
   });
 
