@@ -1,6 +1,16 @@
 import { readFile, stat } from "node:fs/promises";
+import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { isGithubRepository } from "../args/credentials";
+
+/**
+ * The GitHub repository that a directory is a clone of, or the reason that
+ * none can be named. The reason completes "Cannot find a GitHub repository in
+ * the current directory: ...".
+ */
+export type InferredGithubRepository =
+  | { repository: string }
+  | { repository?: undefined; reason: string };
 
 /**
  * Reads OWNER/REPOSITORY from a Git remote URL. Only github.com HTTPS and SSH
@@ -21,20 +31,35 @@ export function repositoryFromRemote(remote: string): string | undefined {
   return isGithubRepository(repository) ? repository : undefined;
 }
 
-async function readText(path: string): Promise<string | undefined> {
+/** No Git config comes near this size, so a larger file is something else. */
+const MAX_CONFIG_BYTES = 1024 * 1024;
+
+/**
+ * Reads a small regular file. The path can come from a checkout that nobody
+ * has reviewed, so it can name a directory, a device that never ends, or a
+ * file too large to hold in memory. None of those is read.
+ */
+async function readSmallFile(
+  path: string,
+): Promise<{ text: string } | { text?: undefined; missing: boolean }> {
   try {
-    return await readFile(path, "utf8");
-  } catch {
-    return undefined;
+    const stats = await stat(path);
+    if (!stats.isFile() || stats.size > MAX_CONFIG_BYTES) {
+      return { missing: false };
+    }
+    return { text: await readFile(path, "utf8") };
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    return { missing: code === "ENOENT" || code === "ENOTDIR" };
   }
 }
 
 /**
- * Reads the Git config of the repository that contains the directory. In a
- * linked worktree or a submodule, `.git` is a file that points at the real Git
- * directory, and a worktree shares the config of its main repository.
+ * Finds the Git config file of the repository that contains the directory. In
+ * a linked worktree or a submodule, `.git` is a file that points at the real
+ * Git directory, and a worktree shares the config of its main repository.
  */
-async function readGitConfig(directory: string): Promise<string | undefined> {
+async function findGitConfig(directory: string): Promise<string | undefined> {
   let current = resolve(directory);
   for (;;) {
     const dotGit = join(current, ".git");
@@ -43,17 +68,22 @@ async function readGitConfig(directory: string): Promise<string | undefined> {
       () => undefined,
     );
     if (kind === "directory") {
-      return readText(join(dotGit, "config"));
+      return join(dotGit, "config");
     }
     if (kind === "file") {
-      const pointer = /^gitdir: (.+)$/m.exec((await readText(dotGit)) ?? "");
+      const pointer = /^gitdir: (.+)$/m.exec(
+        (await readSmallFile(dotGit)).text ?? "",
+      );
       if (!pointer) {
         return undefined;
       }
       const gitDirectory = resolve(current, pointer[1].trim());
-      const common = (await readText(join(gitDirectory, "commondir")))?.trim();
-      return readText(
-        join(common ? resolve(gitDirectory, common) : gitDirectory, "config"),
+      const common = (
+        await readSmallFile(join(gitDirectory, "commondir"))
+      ).text?.trim();
+      return join(
+        common ? resolve(gitDirectory, common) : gitDirectory,
+        "config",
       );
     }
     const parent = dirname(current);
@@ -64,33 +94,130 @@ async function readGitConfig(directory: string): Promise<string | undefined> {
   }
 }
 
+/** A section header of a Git config, or one key set in that section. */
+interface ConfigLine {
+  section: string;
+  subsection: string | undefined;
+  key?: string;
+  value?: string;
+}
+
 /**
- * Lists the URL of each remote in a Git config, in file order. A config that
- * pulls in another file can define remotes there, so its own remotes are not
- * the whole picture and it lists nothing.
+ * Lists the section headers and settings of a Git config, in file order. A
+ * key can follow its section header on the same line, and a subsection can be
+ * quoted (`[remote "origin"]`) or dotted (`[remote.origin]`). A line that
+ * opens a section but is not a header means the file is not a config that
+ * this can account for, so it lists nothing.
  */
-function remoteUrls(config: string): Map<string, string> {
-  const urls = new Map<string, string>();
-  let remote: string | undefined;
-  for (const line of config.split(/\r?\n/).map((raw) => raw.trim())) {
-    const section = /^\[\s*([A-Za-z0-9.-]+)(?:\s+"([^"]*)")?\s*\]/.exec(line);
-    if (section) {
-      const name = section[1].toLowerCase();
-      if (name === "include" || name === "includeif") {
-        return new Map();
+function parseGitConfig(text: string): ConfigLine[] | undefined {
+  const lines: ConfigLine[] = [];
+  let section: Pick<ConfigLine, "section" | "subsection"> | undefined;
+  for (const raw of text.split(/\r?\n/)) {
+    let line = raw.trim();
+    if (line.startsWith("[")) {
+      const header =
+        /^\[\s*([A-Za-z0-9-]+)(?:\.([A-Za-z0-9.-]+))?(?:\s+"((?:[^"\\]|\\.)*)")?\s*\]/.exec(
+          line,
+        );
+      if (!header) {
+        return undefined;
       }
-      remote = name === "remote" ? section[2] : undefined;
-      continue;
+      section = {
+        section: header[1].toLowerCase(),
+        subsection:
+          header[3]?.replace(/\\(.)/g, "$1") ?? header[2]?.toLowerCase(),
+      };
+      lines.push(section);
+      line = line.slice(header[0].length).trim();
     }
-    const url = /^url\s*=\s*(.*)$/i.exec(line);
-    if (url && remote !== undefined && !urls.has(remote)) {
-      urls.set(
-        remote,
-        url[1].replace(/\s+[#;].*$/, "").replace(/^"(.*)"$/, "$1"),
-      );
+    const setting = /^([A-Za-z][A-Za-z0-9-]*)\s*=\s*(.*)$/.exec(line);
+    if (setting && section) {
+      lines.push({
+        ...section,
+        key: setting[1].toLowerCase(),
+        value: setting[2].replace(/\s+[#;].*$/, "").replace(/^"(.*)"$/, "$1"),
+      });
+    }
+  }
+  return lines;
+}
+
+/** Lists the URL of each remote in a Git config, in file order. */
+function remoteUrls(config: ConfigLine[]): Map<string, string> {
+  const urls = new Map<string, string>();
+  for (const { section, subsection, key, value } of config) {
+    if (
+      section === "remote" &&
+      subsection !== undefined &&
+      key === "url" &&
+      value !== undefined &&
+      !urls.has(subsection)
+    ) {
+      urls.set(subsection, value);
     }
   }
   return urls;
+}
+
+/** Sections through which a config file changes which repository a remote names. */
+const REMOTE_SECTIONS = new Set(["remote", "url", "include", "includeif"]);
+
+/**
+ * Resolves the path of an included config file as Git does: relative to the
+ * directory of the file that includes it, or under the home directory for
+ * `~/`. Forms that need more of Git's rules resolve to nothing.
+ */
+function includedFile(
+  path: string,
+  configDirectory: string,
+): string | undefined {
+  if (path === "" || /[\\"]/.test(path) || path.startsWith("%(")) {
+    return undefined;
+  }
+  if (path.startsWith("~/")) {
+    return join(homedir(), path.slice(2));
+  }
+  return path.startsWith("~") ? undefined : resolve(configDirectory, path);
+}
+
+/**
+ * Whether a file that the config includes may change its remotes. Git reads
+ * an included file as part of the config, so a remote or a URL rewrite there
+ * decides which repository Git uses. This does not merge such a file; it only
+ * tells whether the config's own remotes are the whole picture. A file that
+ * sets neither leaves them as they are, and so does one that does not exist,
+ * which Git ignores. A conditional include is checked whether or not its
+ * condition holds.
+ */
+async function includesMayChangeRemotes(
+  config: ConfigLine[],
+  configDirectory: string,
+): Promise<boolean> {
+  for (const { section, key, value } of config) {
+    if (
+      (section !== "include" && section !== "includeif") ||
+      key !== "path" ||
+      value === undefined
+    ) {
+      continue;
+    }
+    const file = includedFile(value, configDirectory);
+    if (file === undefined) {
+      return true;
+    }
+    const included = await readSmallFile(file);
+    if (included.text === undefined) {
+      if (included.missing) {
+        continue;
+      }
+      return true;
+    }
+    const lines = parseGitConfig(included.text);
+    if (!lines || lines.some((line) => REMOTE_SECTIONS.has(line.section))) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /**
@@ -100,18 +227,28 @@ function remoteUrls(config: string): Map<string, string> {
  * basis for a choice, so they find nothing, as does a directory outside a Git
  * repository.
  *
- * This reads the Git config file and never runs Git. The directory can be a
+ * This reads Git config files and never runs Git. The directory can be a
  * checkout that nobody has reviewed, and running a program by name there can
- * execute a file that the checkout supplies. It does not follow includes or
- * apply URL rewrites, and finds nothing rather than work from part of the
- * remotes.
+ * execute a file that the checkout supplies. It does not apply URL rewrites
+ * or merge included files, and finds nothing rather than work from part of
+ * the remotes.
  */
 export async function inferGithubRepository(
   cwd = process.cwd(),
-): Promise<string | undefined> {
-  const config = await readGitConfig(cwd);
-  if (config === undefined) {
-    return undefined;
+): Promise<InferredGithubRepository> {
+  const configPath = await findGitConfig(cwd);
+  const text = configPath && (await readSmallFile(configPath)).text;
+  if (!configPath || text === undefined) {
+    return { reason: "it is not inside a Git repository" };
+  }
+  const config = parseGitConfig(text);
+  if (!config) {
+    return { reason: "its Git config is not valid" };
+  }
+  if (await includesMayChangeRemotes(config, dirname(configPath))) {
+    return {
+      reason: "its Git config includes a file that may change its remotes",
+    };
   }
 
   const repositories = new Map<string, string>();
@@ -123,8 +260,16 @@ export async function inferGithubRepository(
   }
   const origin = repositories.get("origin");
   if (origin !== undefined) {
-    return origin;
+    return { repository: origin };
   }
   const distinct = [...new Set(repositories.values())];
-  return distinct.length === 1 ? distinct[0] : undefined;
+  if (distinct.length === 1) {
+    return { repository: distinct[0] };
+  }
+  return {
+    reason:
+      distinct.length === 0
+        ? "none of its remotes is on github.com"
+        : "its GitHub remotes name different repositories, and origin is not one of them",
+  };
 }

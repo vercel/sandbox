@@ -5,7 +5,10 @@ import {
   type CredentialsArgs,
 } from "../args/credentials";
 import { fail } from "./fail";
-import { inferGithubRepository } from "./github-repository";
+import {
+  inferGithubRepository,
+  type InferredGithubRepository,
+} from "./github-repository";
 
 export interface CredentialsRequest {
   credentials?: SandboxCredentials;
@@ -28,7 +31,7 @@ export interface CredentialsRequest {
  */
 export async function buildCredentials(
   args: CredentialsArgs,
-  inferRepository: () => Promise<string | undefined> = inferGithubRepository,
+  inferRepository: () => Promise<InferredGithubRepository> = inferGithubRepository,
 ): Promise<CredentialsRequest> {
   const {
     credentials: providers,
@@ -70,12 +73,16 @@ export async function buildCredentials(
   if (credentialsGithubRepository !== undefined) {
     checkGithubRepository(credentialsGithubRepository);
   }
-  const repository = credentialsGithubRepository ?? (await inferRepository());
+  let repository = credentialsGithubRepository;
   if (repository === undefined) {
-    fail(
-      "Cannot find a GitHub repository in the current directory.",
-      `Run the command inside a clone of a github.com repository, or ${githubDefaults ? "replace github in --credentials with" : "add"} --credentials-github-repository OWNER/REPOSITORY.`,
-    );
+    const inferred = await inferRepository();
+    if (inferred.repository === undefined) {
+      fail(
+        `Cannot find a GitHub repository in the current directory: ${inferred.reason}.`,
+        `${githubDefaults ? "Replace github in --credentials with" : "Add"} --credentials-github-repository OWNER/REPOSITORY.`,
+      );
+    }
+    repository = inferred.repository;
   }
   const grant = {
     repositories: [repository],
