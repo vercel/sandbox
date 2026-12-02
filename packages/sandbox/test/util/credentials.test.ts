@@ -23,8 +23,10 @@ const DEFAULT_ACTIONS = [
 ];
 
 /** A checkout of acme/local, standing in for the current directory. */
-const inLocalCheckout = async () => "acme/local";
-const outsideCheckout = async () => undefined;
+const inLocalCheckout = async () => ({ repository: "acme/local" });
+const outsideCheckout = async () => ({
+  reason: "it is not inside a Git repository",
+});
 
 function text(error: unknown): string {
   return stripVTControlCharacters(
@@ -190,8 +192,8 @@ describe("buildCredentials", () => {
       await failure({ ...empty, credentials: ["github"] }, outsideCheckout),
     ).toBe(
       [
-        "Cannot find a GitHub repository in the current directory.",
-        "hint: Run the command inside a clone of a github.com repository, or replace github in --credentials with --credentials-github-repository OWNER/REPOSITORY.",
+        "Cannot find a GitHub repository in the current directory: it is not inside a Git repository.",
+        "hint: Replace github in --credentials with --credentials-github-repository OWNER/REPOSITORY.",
       ].join("\n"),
     );
   });
@@ -204,8 +206,8 @@ describe("buildCredentials", () => {
       ),
     ).toBe(
       [
-        "Cannot find a GitHub repository in the current directory.",
-        "hint: Run the command inside a clone of a github.com repository, or add --credentials-github-repository OWNER/REPOSITORY.",
+        "Cannot find a GitHub repository in the current directory: it is not inside a Git repository.",
+        "hint: Add --credentials-github-repository OWNER/REPOSITORY.",
       ].join("\n"),
     );
   });
