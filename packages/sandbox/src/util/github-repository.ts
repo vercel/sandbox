@@ -102,12 +102,55 @@ interface ConfigLine {
   value?: string;
 }
 
+const ESCAPES = new Map([
+  ['"', '"'],
+  ["\\", "\\"],
+  ["n", "\n"],
+  ["t", "\t"],
+  ["b", "\b"],
+]);
+
+/**
+ * Reads the value of a setting as Git does. A `#` or `;` outside quotes
+ * starts a comment, even with no space before it. Quotes group text without
+ * being part of it, and a backslash escapes the next character. A value that
+ * Git rejects, or that continues on the next line, reads as nothing.
+ */
+function configValue(raw: string): string | undefined {
+  let value = "";
+  let quoted = false;
+  let end = 0;
+  for (let index = 0; index < raw.length; index++) {
+    const character = raw[index];
+    if (character === "\\") {
+      const escaped = ESCAPES.get(raw[++index] ?? "");
+      if (escaped === undefined) {
+        return undefined;
+      }
+      value += escaped;
+      end = value.length;
+    } else if (character === '"') {
+      quoted = !quoted;
+      end = value.length;
+    } else if (!quoted && (character === "#" || character === ";")) {
+      break;
+    } else {
+      value += character;
+      if (quoted || /\S/.test(character)) {
+        end = value.length;
+      }
+    }
+  }
+  return quoted ? undefined : value.slice(0, end);
+}
+
 /**
  * Lists the section headers and settings of a Git config, in file order. A
  * key can follow its section header on the same line, and a subsection can be
  * quoted (`[remote "origin"]`) or dotted (`[remote.origin]`). A line that
- * opens a section but is not a header means the file is not a config that
- * this can account for, so it lists nothing.
+ * opens a section but is not a header, or a value that cannot be read on its
+ * own line, means the file is not a config that this can account for, so it
+ * lists nothing.
  */
 function parseGitConfig(text: string): ConfigLine[] | undefined {
   const lines: ConfigLine[] = [];
@@ -132,11 +175,11 @@ function parseGitConfig(text: string): ConfigLine[] | undefined {
     }
     const setting = /^([A-Za-z][A-Za-z0-9-]*)\s*=\s*(.*)$/.exec(line);
     if (setting && section) {
-      lines.push({
-        ...section,
-        key: setting[1].toLowerCase(),
-        value: setting[2].replace(/\s+[#;].*$/, "").replace(/^"(.*)"$/, "$1"),
-      });
+      const value = configValue(setting[2]);
+      if (value === undefined) {
+        return undefined;
+      }
+      lines.push({ ...section, key: setting[1].toLowerCase(), value });
     }
   }
   return lines;
