@@ -76,7 +76,7 @@ A sandbox gets its GitHub access when it is created. `sandbox run --name <NAME>`
 
 ### Which repository the CLI finds
 
-The CLI reads the Git remotes of the current directory from the repository's Git config file. It does not run Git, it does not apply `insteadOf` URL rewrites, and it finds no repository when that file includes another config file. It uses `origin` when that is a github.com HTTPS or SSH URL. Without such an `origin`, it uses the other GitHub remotes only when they all name the same repository. It never picks between different repositories. When it finds none, pass `--credentials-github-repository`.
+The CLI reads the Git remotes of the current directory from the repository's Git config file. It does not run Git, and it does not apply `insteadOf` URL rewrites. When that file includes other config files, the CLI reads them too: it finds no repository if one of them sets a remote, rewrites URLs, or includes a further file, because Git would then use remotes that the CLI has not accounted for. It uses `origin` when that is a github.com HTTPS or SSH URL. Without such an `origin`, it uses the other GitHub remotes only when they all name the same repository. It never picks between different repositories. When it finds none, the error says why; pass `--credentials-github-repository`.
 
 ### Which GitHub account is used
 
