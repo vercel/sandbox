@@ -198,6 +198,58 @@ describe("inferGithubRepository", () => {
     });
   });
 
+  test("ends a URL at a comment that follows it without a space, as Git does", async () => {
+    // Reading the comment as part of the URL would take origin for a
+    // repository that is not on GitHub and name the upstream one instead.
+    const directory = repository([]);
+    writeFileSync(
+      join(directory, ".git", "config"),
+      [
+        '[remote "upstream"]',
+        "\turl = https://github.com/vercel/web.git",
+        '[remote "origin"]',
+        "\turl = git@github.com:acme/web.git#my fork",
+        "",
+      ].join("\n"),
+    );
+    await expect(inferGithubRepository(directory)).resolves.toEqual({
+      repository: "acme/web",
+    });
+  });
+
+  test("reads a URL written in quoted parts", async () => {
+    const directory = repository([]);
+    writeFileSync(
+      join(directory, ".git", "config"),
+      ['[remote "origin"]', '\turl = "git@github.com:"acme/"web.git"', ""].join(
+        "\n",
+      ),
+    );
+    await expect(inferGithubRepository(directory)).resolves.toEqual({
+      repository: "acme/web",
+    });
+  });
+
+  test.each([
+    [
+      "a value that continues on the next line",
+      "\turl = git@github.com:acme/\\",
+    ],
+    ["a quote that never closes", '\turl = "git@github.com:acme/web.git'],
+    ["an escape that Git rejects", "\turl = git@github.com:acme/web\\x2egit"],
+  ])("finds nothing in a config with %s", async (_, line) => {
+    // What follows such a line is not what it looks like, so the remotes
+    // cannot be read from it line by line.
+    const directory = repository([]);
+    writeFileSync(
+      join(directory, ".git", "config"),
+      ['[remote "origin"]', line, "web.git", ""].join("\n"),
+    );
+    await expect(inferGithubRepository(directory)).resolves.toEqual({
+      reason: "its Git config is not valid",
+    });
+  });
+
   test("finds nothing in a config with a section header it cannot read", async () => {
     const directory = repository([]);
     writeFileSync(
@@ -309,6 +361,20 @@ describe("inferGithubRepository", () => {
         MAY_CHANGE_REMOTES,
       );
     });
+
+    test.each(["#", ";"])(
+      "ends an include path at a %s comment that follows it without a space",
+      async (comment) => {
+        const directory = including(`../remotes.inc${comment}shared remotes`);
+        writeFileSync(
+          join(directory, "remotes.inc"),
+          '[remote "origin"]\n\turl = git@github.com:other/repo.git\n',
+        );
+        await expect(inferGithubRepository(directory)).resolves.toEqual(
+          MAY_CHANGE_REMOTES,
+        );
+      },
+    );
 
     test("reads an include path on the line of its section", async () => {
       const directory = repository([]);
