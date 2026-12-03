@@ -270,11 +270,14 @@ async function includesMayChangeRemotes(
  * basis for a choice, so they find nothing, as does a directory outside a Git
  * repository.
  *
- * This reads Git config files and never runs Git. The directory can be a
- * checkout that nobody has reviewed, and running a program by name there can
- * execute a file that the checkout supplies. It does not apply URL rewrites
- * or merge included files, and finds nothing rather than work from part of
- * the remotes.
+ * This reads Git config files and never runs Git, for two reasons. The CLI
+ * cannot depend on Git being installed on the host machine. And the directory
+ * can be a checkout that nobody has reviewed, where running a program by name
+ * can execute a file that the checkout supplies. With Git required and that
+ * risk accepted, `git remote get-url --push origin` could do this work.
+ *
+ * It does not apply URL rewrites or merge included files, and finds nothing
+ * rather than work from part of the remotes.
  */
 export async function inferGithubRepository(
   cwd = process.cwd(),
