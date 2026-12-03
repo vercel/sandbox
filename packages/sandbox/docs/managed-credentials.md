@@ -1,11 +1,11 @@
 # Managed credentials
 
-Managed credentials let a sandbox use services on your behalf without a secret inside the sandbox. Request them when you create a sandbox with `sandbox create`, `sandbox run`, or `sandbox sh`.
+Request a credential when you create a sandbox with `sandbox create`, `sandbox run`, or `sandbox sh`, and Vercel sets up the access for you. You don't copy a token into the sandbox.
 
-| Credentials | What the sandbox can do                             | Status       |
-| ----------- | --------------------------------------------------- | ------------ |
-| `npm`       | Install your team's private npm packages            | Available    |
-| `github`    | Use Git and the GitHub API on repositories you name | Experimental |
+| Credential | What the sandbox can do                                               | Status       |
+| ---------- | --------------------------------------------------------------------- | ------------ |
+| `npm`      | Install packages from your project's or team's private npm registries | Available    |
+| `github`   | Use Git and the GitHub API on the repositories you name               | Experimental |
 
 ## npm
 
@@ -13,7 +13,7 @@ Managed credentials let a sandbox use services on your behalf without a secret i
 sandbox create --credentials=npm
 ```
 
-The sandbox can install your team's private packages. The CLI does not ask for confirmation.
+Vercel uses the `NPM_TOKEN` or `NPM_RC` that your project or team already has. If it finds neither, creation fails with a `400` error. See [Sandbox Credentials](https://vercel.com/docs/sandbox/concepts/credentials) for where Vercel looks and what the credential covers.
 
 ## GitHub
 
@@ -25,7 +25,9 @@ Run this inside a clone of a GitHub repository:
 sandbox create --credentials=github
 ```
 
-The CLI clones that repository into the sandbox and requests the default actions on it: `github:issues:read`, `github:issues:comment`, `github:pull-request:create`, and `git:write`. That is enough to read an issue and open a pull request for it. No GitHub token is placed inside the sandbox.
+The sandbox starts with that repository cloned into a directory named after it. It can read issues, comment on them, open pull requests, and push. Those are the default actions: `github:issues:read`, `github:issues:comment`, `github:pull-request:create`, and `git:write`.
+
+The CLI shows the request and asks before it creates anything. See [Confirmation](#confirmation).
 
 ### Choose the repository, actions, or account
 
@@ -41,12 +43,12 @@ sandbox create \
   --credentials-github-actions=git:read,issues:read
 ```
 
-- `github` in `--credentials` asks for the defaults. Giving it together with a `--credentials-github-*` option is an error. To state values yourself, leave `github` out of `--credentials`.
-- `--credentials=npm` combines with the `--credentials-github-*` options.
-- Without `--credentials-github-repository`, the other two options apply to the repository of the current directory.
-- Without `--credentials-github-actions`, the request has the default actions.
-- GitHub API actions may drop the `github:` prefix on the command line: `issues:read` is `github:issues:read`. Git actions always keep `git:`.
-- An account name made only of digits needs an `@` prefix, because digits alone are read as a user ID.
+- `--credentials=github` asks for the defaults, so you can't combine it with a `--credentials-github-*` option. To choose values yourself, leave `github` out of `--credentials`.
+- `--credentials=npm` works with the `--credentials-github-*` options.
+- If you leave out `--credentials-github-repository`, the other two options apply to the repository of the current directory.
+- If you leave out `--credentials-github-actions`, the sandbox gets the default actions.
+- GitHub API actions can drop the `github:` prefix on the command line, so `issues:read` means `github:issues:read`. Git actions keep `git:`.
+- A username made only of digits needs an `@` prefix. Without it, the CLI reads the digits as a user ID.
 
 ### Actions
 
@@ -70,23 +72,37 @@ sandbox create \
 | `github:repository:read`             | Read repository metadata                           |
 | `github:repository-permissions:read` | Read a collaborator's permission on the repository |
 
-### Named sandboxes that already exist
+### Inside the sandbox
 
-A sandbox gets its GitHub access when it is created. `sandbox run --name <NAME>` runs in the sandbox with that name when one exists, so it cannot apply a GitHub request to it. In that case the CLI stops before it resumes the sandbox or runs your command. Remove the GitHub credentials options to run in the existing sandbox as it is, or choose a new name. A request for `npm` alone does not stop the command.
+- Use ordinary Git commands on the clone. When you push a new branch, name it: `git push origin my-branch:my-branch`.
+- A new branch must start from the current tip of the default branch. If that has moved since the sandbox was created, fetch and rebase before you push.
+- GitHub signs the commits you push, which changes their IDs, and shows them as verified.
+- Call `https://api.github.com` without an `Authorization` header. A request for an action the sandbox doesn't have gets a `403`.
 
-### Which repository the CLI finds
+### Existing named sandboxes
 
-The CLI reads the Git remotes of the current directory from the repository's Git config file. It does not run Git, and it does not apply `insteadOf` URL rewrites. When that file includes other config files, the CLI reads them too: it finds no repository if one of them sets a remote, rewrites URLs, or includes a further file, because Git would then use remotes that the CLI has not accounted for. It uses `origin` when that is a github.com HTTPS or SSH URL. Without such an `origin`, it uses the other GitHub remotes only when they all name the same repository. It never picks between different repositories. When it finds none, the error says why; pass `--credentials-github-repository`.
+A sandbox gets its GitHub access when it's created. `sandbox run --name <NAME>` runs in the sandbox with that name if one exists, so it can't give that sandbox new access. The CLI stops before it resumes the sandbox or runs your command. To run in the existing sandbox as it is, leave out the GitHub credentials. Otherwise, choose a new name. `--credentials=npm` on its own doesn't stop the command.
+
+### Which repository the CLI uses
+
+The CLI reads the remotes from the repository's Git config file. It doesn't run Git.
+
+- It uses `origin` when that is a github.com HTTPS or SSH URL.
+- Without such an `origin`, it uses the other GitHub remotes, but only when they all name the same repository. It doesn't pick between different repositories.
+- It doesn't apply `insteadOf` URL rewrites.
+- If the config includes other files, the CLI reads them. It finds no repository when one of them sets a remote, rewrites URLs, or includes another file, because Git would then use remotes the CLI hasn't read.
+
+When the CLI finds no repository, the error says why. Pass `--credentials-github-repository` instead.
 
 ### Which GitHub account is used
 
-When you do not pass `--credentials-github-act-as`, the Vercel API decides:
+If you don't pass `--credentials-github-act-as`, the Vercel API decides:
 
-- For a logged-in user, it uses the GitHub account connected to that Vercel user. Creation fails if no GitHub account is connected.
-- A caller that is not a user, such as a project OIDC token, must pass `--credentials-github-act-as`.
-- A request with only `git:read` uses no account.
+- For a logged-in user, it uses the GitHub account connected to that Vercel user. Creation fails if there isn't one.
+- A caller that isn't a user, such as a project OIDC token, must pass `--credentials-github-act-as`.
+- A request for `git:read` alone uses no account.
 
-### Review and confirmation
+### Confirmation
 
 Before it creates a sandbox with GitHub access, the CLI shows the request and asks:
 
@@ -103,25 +119,25 @@ Before it creates a sandbox with GitHub access, the CLI shows the request and as
 Create this sandbox? (y/N)
 ```
 
-- The team and project appear exactly as the request uses them: as you passed them, or as IDs when the CLI worked them out.
+- The team and project appear as the request uses them: as you passed them, or as IDs when the CLI inferred them.
 - Only `y` or `yes` approves. Any other answer cancels, and nothing is created.
-- When the CLI filled in the repository or the actions and you do not approve, it prints the command that states the request in full. Edit that command and run it. The CLI leaves the command out if the team or project contains characters that a shell could read as syntax.
+- If the CLI filled in the repository or the actions and you don't approve, it prints the full command for you to edit and run. It leaves the command out when the team or project contains characters a shell could read as syntax.
 - `--yes` (`-y`) skips the request and the questions.
-- When nobody can answer, for example in CI, under an AI agent, or with input redirected, the CLI shows the request and stops unless you pass `--yes`.
+- If nobody can answer, for example in CI, under an AI agent, or with input redirected, the CLI shows the request and stops. Pass `--yes` once a person has approved it.
 
 ### Project Bounds
 
-Bounds are project-wide limits on the GitHub access that the sandboxes of a project can request. After you approve a request, the CLI reads the Bounds of the project.
+Bounds are project-wide limits on the GitHub access a project's sandboxes can request. After you approve a request, the CLI reads the project's Bounds.
 
-- When the project has Bounds, the API enforces them.
-- When it has none, the CLI warns that nothing limits the access its sandboxes can request, and asks `Continue without project Bounds? (y/N)`. With `--yes`, it prints the warning and continues.
-- When the Bounds cannot be read, the CLI stops. It never treats that as a project without Bounds.
+- If the project has Bounds, the API enforces them.
+- If it has none, the CLI warns you and asks `Continue without project Bounds? (y/N)`. With `--yes`, it prints the warning and continues.
+- If the CLI can't read the Bounds, it stops. It doesn't assume the project has none.
 
-The CLI never creates or changes Bounds.
+The CLI doesn't create or change Bounds.
 
-### Several repositories: a credentials file
+### Credentials file
 
-`--credentials-file <FILE>` reads the whole request as JSON, in the shape of the SDK's `credentials` option. Use `-` to read stdin.
+`--credentials-file <FILE>` reads the whole request as JSON, in the shape of the SDK's `credentials` option. Use it for a request the options can't express, such as several repositories. `-` reads stdin.
 
 ```json
 {
@@ -140,11 +156,11 @@ The CLI never creates or changes Bounds.
 }
 ```
 
-- Each entry of `github` grants its `actions` on its `repositories`.
+- Each `github` entry grants its `actions` on its `repositories`.
 - Actions use their full names. `actAs` is a numeric user ID as a string, or a username with an `@` prefix.
-- Unknown keys are rejected, and errors name the path of a problem without printing its value.
+- The CLI rejects unknown keys. Its errors say where a problem is without printing the value.
 - Nothing is cloned into the sandbox.
-- The file cannot be combined with `--credentials` or the `--credentials-github-*` options.
+- You can't combine the file with `--credentials` or the `--credentials-github-*` options.
 
 ### Save a request and use it again
 
@@ -153,7 +169,7 @@ sandbox create --credentials=github --credentials-output=credentials.json
 sandbox create --credentials-file=credentials.json
 ```
 
-`--credentials-output <FILE>` writes the request of the sandbox that was just created, in the format that `--credentials-file` reads. The CLI checks the path before it creates the sandbox and never overwrites a file. The file does not record the team, the project, or the repository to clone.
+`--credentials-output <FILE>` writes the request of the sandbox it just created, in the format `--credentials-file` reads. The CLI checks the path before it creates the sandbox and doesn't overwrite an existing file. The file doesn't record the team, the project, or the repository to clone, so a sandbox created from it gets the same access and no clone.
 
 ### When the API refuses a request
 
@@ -164,9 +180,9 @@ The CLI checks the shape of a request, and the API decides whether to allow it. 
 
 ### Exit codes
 
-| Code  | Meaning                                                |
-| ----- | ------------------------------------------------------ |
-| `0`   | The sandbox was created.                               |
-| `1`   | The command failed, including an invalid option.       |
-| `2`   | The request needs a confirmation that nobody can give. |
-| `130` | You declined the request.                              |
+| Code  | Meaning                                                                            |
+| ----- | ---------------------------------------------------------------------------------- |
+| `0`   | The sandbox was created. `sandbox run` then exits with the code of your command.   |
+| `1`   | The command failed. This includes an invalid option and a request the API refused. |
+| `2`   | The request needs confirmation and nobody can give it.                             |
+| `130` | You declined the request.                                                          |
