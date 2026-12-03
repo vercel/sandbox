@@ -212,6 +212,11 @@ export interface SandboxCredentials {
    */
   npm?: true;
   /**
+   * Let code in the sandbox call Vercel AI Gateway as the sandbox's project,
+   * with no API key inside the sandbox.
+   */
+  aiGateway?: true;
+  /**
    * Let the sandbox use Git and the GitHub API on your repositories, with no
    * GitHub token inside the sandbox.
    *

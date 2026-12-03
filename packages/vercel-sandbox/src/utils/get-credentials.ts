@@ -5,6 +5,7 @@ import {
   cachedGenerateCredentials,
   shouldPromptForCredentials,
 } from "./dev-credentials.js";
+import { getEnvironmentCredentials } from "../auth/environment.js";
 
 export interface Credentials {
   /**
@@ -68,6 +69,10 @@ async function getVercelToken(opts: {
     return getCredentialsFromOIDCToken(token);
   } catch (error) {
     if (!shouldPromptForCredentials()) {
+      const { token, teamId, projectId } = getEnvironmentCredentials();
+      if (token && teamId && projectId) {
+        return { token, teamId, projectId };
+      }
       if (process.env.VERCEL_URL) {
         throw new VercelOidcContextError(error);
       } else {
@@ -80,13 +85,16 @@ async function getVercelToken(opts: {
 
 /**
  * Allow to get credentials to access the Vercel API. Credentials can be
- * provided in two different ways:
+ * provided in three different ways:
  *
  * 1. By passing an object with the `teamId`, `token`, and `projectId` properties.
  * 2. By using an environment variable VERCEL_OIDC_TOKEN.
+ * 3. Where the SDK can't prompt for a login, such as in CI, by using the
+ *    environment variables VERCEL_TOKEN, VERCEL_ORG_ID (or VERCEL_TEAM_ID),
+ *    and VERCEL_PROJECT_ID.
  *
- * If both methods are used, the object properties take precedence over the
- * environment variable. If neither method is used, an error is thrown.
+ * Earlier methods take precedence over later ones. If none of them provides
+ * credentials, an error is thrown.
  */
 export async function getCredentials(params?: unknown): Promise<Credentials> {
   const credentials = getCredentialsFromParams(params ?? {});
