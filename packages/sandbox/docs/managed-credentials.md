@@ -99,6 +99,7 @@ The CLI reads the remotes from the repository's Git config file. It doesn't run 
 - It uses `origin` when that is a github.com HTTPS or SSH URL.
 - Without such an `origin`, it uses the other GitHub remotes, but only when they all name the same repository. It doesn't pick between different repositories.
 - It doesn't apply `insteadOf` URL rewrites.
+- It doesn't follow a `.git` file or an include that points to a network share, such as `\\host\share`.
 - If the config includes other files, the CLI reads them. It finds no repository when one of them sets a remote, rewrites URLs, or includes another file, because Git would then use remotes the CLI hasn't read.
 
 When the CLI finds no repository, the error says why. Pass `--credentials-github-repository` instead.
