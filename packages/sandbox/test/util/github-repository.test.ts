@@ -425,6 +425,60 @@ describe("inferGithubRepository", () => {
     });
   });
 
+  describe("paths that name a network share", () => {
+    // On Windows, looking at \\host\share signs in to the host. A checkout
+    // can name such a path, so it must never be looked at.
+    const shares = [
+      "\\\\attacker\\share\\repo.git",
+      "//attacker/share/repo.git",
+      "\\\\?\\UNC\\attacker\\share\\repo.git",
+    ];
+
+    test.each(shares)(
+      "does not follow a .git file that points to %s",
+      async (share) => {
+        const directory = mkdtempSync(join(tmpdir(), "network-gitdir-"));
+        directories.push(directory);
+        writeFileSync(join(directory, ".git"), `gitdir: ${share}\n`);
+        await expect(inferGithubRepository(directory)).resolves.toEqual({
+          reason: "its Git directory is on a network path",
+        });
+      },
+    );
+
+    test.each(shares)(
+      "does not follow a commondir that points to %s",
+      async (share) => {
+        const directory = mkdtempSync(join(tmpdir(), "network-commondir-"));
+        directories.push(directory);
+        const gitDirectory = join(directory, "real.git");
+        mkdirSync(gitDirectory);
+        writeFileSync(join(gitDirectory, "commondir"), `${share}\n`);
+        writeFileSync(join(directory, ".git"), "gitdir: real.git\n");
+        await expect(inferGithubRepository(directory)).resolves.toEqual({
+          reason: "its Git directory is on a network path",
+        });
+      },
+    );
+
+    test("does not read an included file at //attacker/share/remotes.inc", async () => {
+      const directory = repository([]);
+      writeFileSync(
+        join(directory, ".git", "config"),
+        [
+          '[remote "origin"]',
+          "\turl = git@github.com:acme/web.git",
+          "[include]",
+          "\tpath = //attacker/share/remotes.inc",
+          "",
+        ].join("\n"),
+      );
+      await expect(inferGithubRepository(directory)).resolves.toEqual({
+        reason: "its Git config includes a file that may change its remotes",
+      });
+    });
+  });
+
   test("finds nothing outside a Git repository", async () => {
     const directory = mkdtempSync(join(tmpdir(), "not-a-repository-"));
     directories.push(directory);
