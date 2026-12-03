@@ -195,7 +195,7 @@ await sandbox.runCommand("npm", ["install"]);
 
 ### With GitHub Access (experimental)
 
-Pass `credentials: { github: [...] }` when the sandbox needs Git or the GitHub API on your repositories, for example for a coding agent that reads an issue and opens a pull request. Vercel sets up the access, so you don't put a GitHub token in the sandbox. Each entry grants its `actions` on its `repositories`.
+Pass `credentials: { github: [...] }` when the sandbox needs Git or the GitHub API on your repositories, for example for a coding agent that reads an issue and opens a pull request. Vercel sets up the access, so there is no GitHub token inside the sandbox. Each entry grants its `actions` on its `repositories`.
 
 ```typescript
 import { Sandbox } from "@vercel/sandbox";
