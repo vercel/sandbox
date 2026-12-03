@@ -173,7 +173,7 @@ sandbox create --credentials-file=credentials.json
 
 ### When the API refuses a request
 
-The CLI checks the shape of a request, and the API decides whether to allow it. When the API refuses, the CLI prints the API's message and creates nothing. For two refusals it adds what to check:
+The API decides whether to allow a request. If it refuses, the CLI prints the API's message and nothing is created. For two refusals, the CLI adds a hint:
 
 - `Could not register Git credentials.` Check that the repository name is right and that the Vercel GitHub App is installed on it. If both are, try again later.
 - `The project does not allow the requested Git credentials.` Check that the project's Bounds cover the repository and the actions, and that `--credentials-github-act-as` names a GitHub account you may act as.
