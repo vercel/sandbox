@@ -2,10 +2,11 @@
 
 Request a credential when you create a sandbox with `sandbox create`, `sandbox run`, or `sandbox sh`, and Vercel sets up the access for you. The credential stays outside the sandbox.
 
-| Credential | What the sandbox can do                                               | Status       |
-| ---------- | --------------------------------------------------------------------- | ------------ |
-| `npm`      | Install packages from your project's or team's private npm registries | Available    |
-| `github`   | Use Git and the GitHub API on the repositories you name               | Experimental |
+| Credential   | What the sandbox can do                                               | Status       |
+| ------------ | --------------------------------------------------------------------- | ------------ |
+| `npm`        | Install packages from your project's or team's private npm registries | Available    |
+| `ai-gateway` | Call Vercel AI Gateway as the sandbox's project                       | Available    |
+| `github`     | Use Git and the GitHub API on the repositories you name               | Experimental |
 
 ## npm
 
@@ -14,6 +15,14 @@ sandbox create --credentials=npm
 ```
 
 Vercel uses the `NPM_TOKEN` or `NPM_RC` that your project or team already has. If it finds neither, creation fails with a `400` error. See [Sandbox Credentials](https://vercel.com/docs/sandbox/concepts/credentials) for where Vercel looks and what the credential covers.
+
+## AI Gateway
+
+```sh
+sandbox create --credentials=ai-gateway
+```
+
+Code in the sandbox can call Vercel AI Gateway as the sandbox's project, with no API key inside the sandbox.
 
 ## GitHub
 
@@ -44,7 +53,7 @@ sandbox create \
 ```
 
 - `--credentials=github` asks for the defaults, so you can't combine it with a `--credentials-github-*` option. To choose values yourself, leave `github` out of `--credentials`.
-- `--credentials=npm` works with the `--credentials-github-*` options.
+- `npm` and `ai-gateway` in `--credentials` work with the `--credentials-github-*` options.
 - If you leave out `--credentials-github-repository`, the other two options apply to the repository of the current directory.
 - If you leave out `--credentials-github-actions`, the sandbox gets the default actions.
 - GitHub API actions can drop the `github:` prefix on the command line, so `issues:read` means `github:issues:read`. Git actions keep `git:`.
@@ -81,7 +90,7 @@ sandbox create \
 
 ### Existing named sandboxes
 
-A sandbox gets its GitHub access when it's created. `sandbox run --name <NAME>` runs in the sandbox with that name if one exists, so it can't give that sandbox new access. The CLI stops before it resumes the sandbox or runs your command. To run in the existing sandbox as it is, leave out the GitHub credentials. Otherwise, choose a new name. `--credentials=npm` on its own doesn't stop the command.
+A sandbox gets its GitHub access when it's created. `sandbox run --name <NAME>` runs in the sandbox with that name if one exists, so it can't give that sandbox new access. The CLI stops before it resumes the sandbox or runs your command. To run in the existing sandbox as it is, leave out the GitHub credentials. Otherwise, choose a new name. A request for only `npm` or `ai-gateway` doesn't stop the command.
 
 ### Which repository the CLI uses
 
@@ -142,6 +151,7 @@ The CLI doesn't create or change Bounds.
 ```json
 {
   "npm": true,
+  "aiGateway": true,
   "github": [
     {
       "repositories": ["acme/web", "acme/api"],

@@ -17,7 +17,25 @@ vi.mock("@vercel/oidc", () => ({
 
 beforeEach(() => {
   delete process.env.VERCEL_OIDC_TOKEN;
+  delete process.env.VERCEL_TOKEN;
+  delete process.env.VERCEL_TEAM_ID;
+  delete process.env.VERCEL_ORG_ID;
+  delete process.env.VERCEL_PROJECT_ID;
 });
+
+test.each(["VERCEL_ORG_ID", "VERCEL_TEAM_ID"])(
+  "uses VERCEL_TOKEN, %s and VERCEL_PROJECT_ID where it cannot prompt for a login",
+  async (teamVariable) => {
+    process.env.VERCEL_TOKEN = "env-token";
+    process.env[teamVariable] = "team_env";
+    process.env.VERCEL_PROJECT_ID = "prj_env";
+    await expect(getCredentials()).resolves.toEqual({
+      token: "env-token",
+      teamId: "team_env",
+      projectId: "prj_env",
+    });
+  },
+);
 
 test("explains how to set up oidc in local", async () => {
   delete process.env.VERCEL_URL;

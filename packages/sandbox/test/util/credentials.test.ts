@@ -61,6 +61,25 @@ describe("buildCredentials", () => {
     expect(inferRepository).not.toHaveBeenCalled();
   });
 
+  test("requests AI Gateway credentials for --credentials=ai-gateway", async () => {
+    await expect(
+      buildCredentials({ ...empty, credentials: ["ai-gateway"] }),
+    ).resolves.toEqual({ credentials: { aiGateway: true } });
+  });
+
+  test("--credentials=npm,ai-gateway,github keeps both in the command to edit", async () => {
+    const request = await buildCredentials(
+      { ...empty, credentials: ["npm", "ai-gateway", "github"] },
+      inLocalCheckout,
+    );
+    expect(request.credentials).toEqual({
+      npm: true,
+      aiGateway: true,
+      github: [{ repositories: ["acme/local"], actions: DEFAULT_ACTIONS }],
+    });
+    expect(request.explicitOptions?.[0]).toBe("--credentials=npm,ai-gateway");
+  });
+
   test("--credentials=github requests the default actions on the local repository and clones it", async () => {
     await expect(
       buildCredentials({ ...empty, credentials: ["github"] }, inLocalCheckout),
@@ -164,6 +183,23 @@ describe("buildCredentials", () => {
       ],
     });
     expect(request).not.toHaveProperty("explicitOptions");
+  });
+
+  test("combines npm and AI Gateway with explicit GitHub options", async () => {
+    const request = await buildCredentials(
+      {
+        ...empty,
+        credentials: ["npm", "ai-gateway"],
+        credentialsGithubRepository: "acme/web",
+        credentialsGithubActions: ["git:read"],
+      },
+      inLocalCheckout,
+    );
+    expect(request.credentials).toEqual({
+      npm: true,
+      aiGateway: true,
+      github: [{ repositories: ["acme/web"], actions: ["git:read"] }],
+    });
   });
 
   test.each([
