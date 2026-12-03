@@ -377,8 +377,8 @@ importers:
         specifier: 1.2.7
         version: 1.2.7
       '@vercel/drives':
-        specifier: 1.2.0
-        version: 1.2.0
+        specifier: 1.2.1
+        version: 1.2.1
       '@vercel/oidc':
         specifier: 4.0.0
         version: 4.0.0
@@ -2929,8 +2929,8 @@ packages:
     resolution: {integrity: sha512-5tWaC9V+u4SHcSMKBz9FQb3Dhl/1A2lQ6QqHovu8uQeb8dTyjEevpJMANm/uQEn/usYB63fpdjWYjkJ8/bGtjA==}
     engines: {node: '>=14'}
 
-  '@vercel/drives@1.2.0':
-    resolution: {integrity: sha512-/x67uySqscn6puOCQFr+CpMr9yku1EV34v848cYCvVFI8Mt1zzxzScBXwDKLlQ9+/2c0zf6es8vsq3MFRfTjEg==}
+  '@vercel/drives@1.2.1':
+    resolution: {integrity: sha512-BM1276IQ33gXh+W9JZjEKSh/4NxKYZS1Y3KttQqGbcLiQKlFqDXeQ6OpipkTujoIExYH4vHSvYXQRRcwpii72g==}
     engines: {node: '>=22.19.0'}
 
   '@vercel/functions@3.11.3':
@@ -8968,7 +8968,7 @@ snapshots:
 
   '@vercel/detect-agent@1.2.7': {}
 
-  '@vercel/drives@1.2.0':
+  '@vercel/drives@1.2.1':
     dependencies:
       '@vercel/cli-config': 0.4.0
       '@vercel/detect-agent': 1.2.7
