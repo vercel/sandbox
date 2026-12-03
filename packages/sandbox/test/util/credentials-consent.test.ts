@@ -272,7 +272,7 @@ describe("confirmCredentials", () => {
     expect(result.output).toContain(
       [
         "Create this sandbox? (y/N) ",
-        "This project has no Bounds, so nothing limits the GitHub access its sandboxes can request. This sandbox still gets only the access shown above.",
+        "This project has no Bounds, so it sets no limit of its own on the GitHub access its sandboxes can request. This sandbox still gets only the access shown above.",
         "",
         "Continue without project Bounds? (y/N) ",
       ].join("\n"),
@@ -294,7 +294,7 @@ describe("confirmCredentials", () => {
     });
     expect(result.error).toBeUndefined();
     expect(result.output).toBe(
-      "\nThis project has no Bounds, so nothing limits the GitHub access its sandboxes can request. This sandbox still gets only the access it requested.\n\n",
+      "\nThis project has no Bounds, so it sets no limit of its own on the GitHub access its sandboxes can request. This sandbox still gets only the access it requested.\n\n",
     );
   });
 
