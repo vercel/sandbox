@@ -8,7 +8,7 @@ import {
 import { fail } from "../util/fail";
 import { readJsonInput } from "../util/read-json-input";
 
-export const CREDENTIAL_PROVIDERS = ["npm"] as const;
+export const CREDENTIAL_PROVIDERS = ["npm", "ai-gateway"] as const;
 export type CredentialProvider = (typeof CREDENTIAL_PROVIDERS)[number];
 
 function isCredentialProvider(value: string): value is CredentialProvider {
