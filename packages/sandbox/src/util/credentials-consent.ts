@@ -62,6 +62,9 @@ export function renderCredentialsPreview(options: {
     row("Team", [printable(scope.team)]),
     row("Project", [printable(scope.project)]),
     credentials.npm ? row("npm", ["the team's private packages"]) : "",
+    credentials.aiGateway
+      ? row("AI Gateway", ["calls as the sandbox's project"])
+      : "",
     ...(credentials.github ?? []).map(grantRows),
   ].join("");
 }

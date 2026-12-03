@@ -47,6 +47,8 @@ describe("token", () => {
     // Clear relevant env vars
     delete process.env.VERCEL_AUTH_TOKEN;
     delete process.env.VERCEL_OIDC_TOKEN;
+    delete process.env.VERCEL_TOKEN;
+    delete process.env.CI;
   });
 
   describe("with getAuthHeaders from createApp", () => {
@@ -119,6 +121,21 @@ describe("token", () => {
       expect(mockGetVercelCliToken).not.toHaveBeenCalled();
     });
 
+    test("prefers the stored login over VERCEL_TOKEN", async () => {
+      process.env.VERCEL_TOKEN = "env-vercel-token";
+      mockGetVercelCliToken.mockResolvedValue("cli-token");
+
+      const { token } = await import("../../src/args/auth.ts");
+      const command = cmd.command({
+        name: "test",
+        args: { token },
+        handler: (args) => args,
+      });
+
+      const result = await cmd.run(command, []);
+      expect(result.token).toBe("cli-token");
+    });
+
     test("falls back to getVercelToken when no env vars set", async () => {
       mockGetVercelCliToken.mockResolvedValue("cli-token");
 
@@ -174,6 +191,38 @@ describe("token", () => {
       expect(mockLogin).toHaveBeenCalled();
       expect(mockGetVercelCliToken).toHaveBeenCalledTimes(2);
       expect(result.token).toBe("token-after-login");
+    });
+
+    test("uses VERCEL_TOKEN when there is no stored login", async () => {
+      process.env.VERCEL_TOKEN = "env-vercel-token";
+      mockGetVercelCliToken.mockRejectedValue(new AccessTokenMissingError());
+
+      const { token } = await import("../../src/args/auth.ts");
+      const command = cmd.command({
+        name: "test",
+        args: { token },
+        handler: (args) => args,
+      });
+
+      const result = await cmd.run(command, []);
+      expect(result.token).toBe("env-vercel-token");
+      expect(mockLogin).not.toHaveBeenCalled();
+    });
+
+    test("fails without starting a login in CI when there is no token", async () => {
+      process.env.CI = "true";
+      mockGetVercelCliToken.mockRejectedValue(new AccessTokenMissingError());
+
+      const { token } = await import("../../src/args/auth.ts");
+      const command = cmd.command({
+        name: "test",
+        args: { token },
+        handler: (args) => args,
+      });
+
+      const result = await cmd.runSafely(command, []);
+      expect(result._tag).toBe("error");
+      expect(mockLogin).not.toHaveBeenCalled();
     });
 
     test("triggers login when getVercelToken throws RefreshAccessTokenFailedError", async () => {

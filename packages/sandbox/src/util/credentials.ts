@@ -57,7 +57,13 @@ export async function buildCredentials(
     return { credentials: credentialsFile };
   }
 
-  const npm = providers?.includes("npm") ? { npm: true as const } : undefined;
+  const managed: SandboxCredentials = {
+    ...(providers?.includes("npm") && { npm: true }),
+    ...(providers?.includes("ai-gateway") && { aiGateway: true }),
+  };
+  const managedProviders = (providers ?? []).filter(
+    (provider) => provider !== "github",
+  );
   const githubDefaults = providers?.includes("github") ?? false;
 
   if (githubDefaults && githubOptions.length > 0) {
@@ -67,7 +73,7 @@ export async function buildCredentials(
     );
   }
   if (!githubDefaults && githubOptions.length === 0) {
-    return npm ? { credentials: npm } : {};
+    return Object.keys(managed).length > 0 ? { credentials: managed } : {};
   }
 
   if (credentialsGithubRepository !== undefined) {
@@ -91,12 +97,14 @@ export async function buildCredentials(
   };
 
   return {
-    credentials: { ...npm, github: [grant] },
+    credentials: { ...managed, github: [grant] },
     source: { type: "git", url: `https://github.com/${repository}.git` },
     ...((credentialsGithubRepository === undefined ||
       actions === undefined) && {
       explicitOptions: [
-        ...(npm ? ["--credentials=npm"] : []),
+        ...(managedProviders.length > 0
+          ? [`--credentials=${managedProviders.join(",")}`]
+          : []),
         `--credentials-github-repository=${repository}`,
         `--credentials-github-actions=${grant.actions.join(",")}`,
         ...(actAs !== undefined
