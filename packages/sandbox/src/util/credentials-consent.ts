@@ -113,7 +113,7 @@ export async function confirmCredentials(options: {
 
     if (!(await options.hasProjectBounds())) {
       output.write(
-        `\nThis project has no Bounds, so nothing limits the GitHub access its sandboxes can request. This sandbox still gets only the access ${yes ? "it requested" : "shown above"}.\n\n`,
+        `\nThis project has no Bounds, so it sets no limit of its own on the GitHub access its sandboxes can request. This sandbox still gets only the access ${yes ? "it requested" : "shown above"}.\n\n`,
       );
       if (!yes) {
         await confirm("Continue without project Bounds? (y/N) ");
