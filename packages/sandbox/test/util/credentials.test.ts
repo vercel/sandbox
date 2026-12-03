@@ -37,6 +37,12 @@ describe("buildCredentials", () => {
     });
   });
 
+  test("requests AI Gateway credentials for --credentials=ai-gateway", () => {
+    expect(buildCredentials({ ...empty, credentials: ["ai-gateway"] })).toEqual(
+      { credentials: { aiGateway: true } },
+    );
+  });
+
   test("a repository alone gets the default actions and is cloned", () => {
     expect(
       buildCredentials({ ...empty, credentialsGithubRepository: "acme/web" }),
@@ -77,16 +83,17 @@ describe("buildCredentials", () => {
     });
   });
 
-  test("combines npm with explicit GitHub options", () => {
+  test("combines npm and AI Gateway with explicit GitHub options", () => {
     expect(
       buildCredentials({
         ...empty,
-        credentials: ["npm"],
+        credentials: ["npm", "ai-gateway"],
         credentialsGithubRepository: "acme/web",
         credentialsGithubActions: ["git:read"],
       }).credentials,
     ).toEqual({
       npm: true,
+      aiGateway: true,
       github: [{ repositories: ["acme/web"], actions: ["git:read"] }],
     });
   });
