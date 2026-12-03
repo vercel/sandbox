@@ -40,7 +40,10 @@ export function buildCredentials(args: CredentialsArgs): CredentialsRequest {
     return { credentials: credentialsFile };
   }
 
-  const npm = providers?.includes("npm") ? { npm: true as const } : undefined;
+  const managed: SandboxCredentials = {
+    ...(providers?.includes("npm") && { npm: true }),
+    ...(providers?.includes("ai-gateway") && { aiGateway: true }),
+  };
 
   if (repository === undefined) {
     const orphan =
@@ -55,13 +58,13 @@ export function buildCredentials(args: CredentialsArgs): CredentialsRequest {
         "Add --credentials-github-repository OWNER/REPOSITORY.",
       );
     }
-    return npm ? { credentials: npm } : {};
+    return Object.keys(managed).length > 0 ? { credentials: managed } : {};
   }
   checkGithubRepository(repository);
 
   return {
     credentials: {
-      ...npm,
+      ...managed,
       github: [
         {
           repositories: [repository],

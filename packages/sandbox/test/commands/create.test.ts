@@ -72,13 +72,27 @@ describe("create command", () => {
     );
   });
 
+  test("requests AI Gateway credentials with --credentials=ai-gateway", async () => {
+    const { create } = await import("../../src/commands/create.ts");
+    await cmd.run(create, [
+      "--credentials=npm,ai-gateway",
+      "--scope=team",
+      "--project=proj",
+      "--silent",
+    ]);
+
+    expect(mockCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ credentials: { npm: true, aiGateway: true } }),
+    );
+  });
+
   test("rejects credentials it does not support, listing the supported ones", async () => {
     const { credentialProviderListType } = await import(
       "../../src/args/credentials.ts"
     );
 
     await expect(credentialProviderListType.from("npm,github")).rejects.toThrow(
-      "Unsupported credentials: github. Supported: npm.",
+      "Unsupported credentials: github. Supported: npm, ai-gateway.",
     );
   });
 

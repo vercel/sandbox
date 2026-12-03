@@ -122,7 +122,7 @@ Options:
     --credentials-github-act-as <USER>                 GitHub username or numeric user ID the sandbox acts as, which also authors its commits. Defaults to the GitHub account connected to your Vercel account. (experimental) [optional]
     --credentials-file <FILE>                          Read the whole credentials request from a JSON file (use - for stdin). Use it for requests the other options cannot express, such as several repositories. Nothing is cloned into the sandbox. Cannot be combined with the other credentials options. (experimental)
     The file holds the SDK's credentials option as JSON. Keys marked ? are optional; unknown keys are rejected.
-      credentials = { "npm"?: true, "github"?: [grant, ...] }
+      credentials = { "npm"?: true, "aiGateway"?: true, "github"?: [grant, ...] }
       grant       = { "repositories": ["<OWNER/REPOSITORY>", ...], "actions": ["<action>", ...],
                       "actAs"?: "<numeric GitHub user ID>" | "@<username>" }
     Each grant gives its actions on its repositories. Actions use their full names, as listed for --credentials-github-actions.
@@ -214,7 +214,7 @@ Options:
     --credentials-github-act-as <USER>                 GitHub username or numeric user ID the sandbox acts as, which also authors its commits. Defaults to the GitHub account connected to your Vercel account. (experimental) [optional]
     --credentials-file <FILE>                          Read the whole credentials request from a JSON file (use - for stdin). Use it for requests the other options cannot express, such as several repositories. Nothing is cloned into the sandbox. Cannot be combined with the other credentials options. (experimental)
     The file holds the SDK's credentials option as JSON. Keys marked ? are optional; unknown keys are rejected.
-      credentials = { "npm"?: true, "github"?: [grant, ...] }
+      credentials = { "npm"?: true, "aiGateway"?: true, "github"?: [grant, ...] }
       grant       = { "repositories": ["<OWNER/REPOSITORY>", ...], "actions": ["<action>", ...],
                       "actAs"?: "<numeric GitHub user ID>" | "@<username>" }
     Each grant gives its actions on its repositories. Actions use their full names, as listed for --credentials-github-actions.
@@ -320,7 +320,7 @@ Options:
     --credentials-github-act-as <USER>                 GitHub username or numeric user ID the sandbox acts as, which also authors its commits. Defaults to the GitHub account connected to your Vercel account. (experimental) [optional]
     --credentials-file <FILE>                          Read the whole credentials request from a JSON file (use - for stdin). Use it for requests the other options cannot express, such as several repositories. Nothing is cloned into the sandbox. Cannot be combined with the other credentials options. (experimental)
     The file holds the SDK's credentials option as JSON. Keys marked ? are optional; unknown keys are rejected.
-      credentials = { "npm"?: true, "github"?: [grant, ...] }
+      credentials = { "npm"?: true, "aiGateway"?: true, "github"?: [grant, ...] }
       grant       = { "repositories": ["<OWNER/REPOSITORY>", ...], "actions": ["<action>", ...],
                       "actAs"?: "<numeric GitHub user ID>" | "@<username>" }
     Each grant gives its actions on its repositories. Actions use their full names, as listed for --credentials-github-actions.
