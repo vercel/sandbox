@@ -1,6 +1,6 @@
 # Managed credentials
 
-Request a credential when you create a sandbox with `sandbox create`, `sandbox run`, or `sandbox sh`, and Vercel sets up the access for you. You don't copy a token into the sandbox.
+Request a credential when you create a sandbox with `sandbox create`, `sandbox run`, or `sandbox sh`, and Vercel sets up the access for you. The credential stays outside the sandbox.
 
 | Credential | What the sandbox can do                                               | Status       |
 | ---------- | --------------------------------------------------------------------- | ------------ |
