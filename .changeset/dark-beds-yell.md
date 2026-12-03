@@ -1,5 +1,6 @@
 ---
 "@vercel/sandbox": minor
+"@vercel/sandbox-mock": minor
 ---
 
 Add support for long-lived, read-only named drives snapshots.
