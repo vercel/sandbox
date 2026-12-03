@@ -122,6 +122,10 @@ describe("inferGithubRepository", () => {
       "user.name=Test",
       "-c",
       "user.email=test@example.com",
+      // The host's Git config can turn on commit signing, which needs a
+      // signing program that the test does not control.
+      "-c",
+      "commit.gpgsign=false",
       "commit",
       "--allow-empty",
       "--quiet",
