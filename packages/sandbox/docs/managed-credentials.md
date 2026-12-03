@@ -155,6 +155,13 @@ sandbox create --credentials-file=credentials.json
 
 `--credentials-output <FILE>` writes the request of the sandbox that was just created, in the format that `--credentials-file` reads. The CLI checks the path before it creates the sandbox and never overwrites a file. The file does not record the team, the project, or the repository to clone.
 
+### When the API refuses a request
+
+The CLI checks the shape of a request, and the API decides whether to allow it. When the API refuses, the CLI prints the API's message and creates nothing. For two refusals it adds what to check:
+
+- `Could not register Git credentials.` Check that the repository name is right and that the Vercel GitHub App is installed on it. If both are, try again later.
+- `The project does not allow the requested Git credentials.` Check that the project's Bounds cover the repository and the actions, and that `--credentials-github-act-as` names a GitHub account you may act as.
+
 ### Exit codes
 
 | Code  | Meaning                                                |

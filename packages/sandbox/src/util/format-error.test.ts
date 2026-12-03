@@ -7,6 +7,7 @@ import {
   afterEach,
   type MockInstance,
 } from "vitest";
+import { stripVTControlCharacters } from "node:util";
 import { APIError, StreamError } from "@vercel/sandbox";
 import {
   isApiTimeoutError,
@@ -117,6 +118,47 @@ describe("formatApiError", () => {
     } finally {
       createDebugger.enable(previous);
     }
+  });
+
+  it.each([
+    [
+      "git_credential_grant_failed",
+      502,
+      "Could not register Git credentials.",
+      "check that the repository name is right and that the Vercel GitHub App is installed on it. If both are, try again later.",
+    ],
+    [
+      "git_credential_grant_forbidden",
+      403,
+      "The project does not allow the requested Git credentials.",
+      "check that the project's Bounds cover this repository and these actions, and that --credentials-github-act-as names a GitHub account you may act as.",
+    ],
+  ])(
+    "says what to check when GitHub credentials are refused with %s",
+    async (code, status, message, hint) => {
+      const styled = await formatApiError(
+        makeApiError(status, { error: { code, message } }),
+      );
+      const lines = stripVTControlCharacters(styled.message).split("\n");
+      expect(lines[0]).toBe(message);
+      expect(lines).toContain(`├▶ hint: ${hint}`);
+      expect(lines.at(-1)).toMatch(/^╰▶ hint: the full response buffer/);
+    },
+  );
+
+  it.each([
+    ["an error code without a hint", { code: "bad_request", message: "nope" }],
+    [
+      "an error code that names an object member",
+      { code: "constructor", message: "nope" },
+    ],
+    ["no error code", { message: "nope" }],
+  ])("adds no extra hint for %s", async (_, error) => {
+    const styled = await formatApiError(makeApiError(400, { error }));
+    const hints = stripVTControlCharacters(styled.message)
+      .split("\n")
+      .filter((line) => line.includes("hint:"));
+    expect(hints).toHaveLength(1);
   });
 
   it("does not suggest `sandbox ls` for non-sandbox 404s", async () => {
