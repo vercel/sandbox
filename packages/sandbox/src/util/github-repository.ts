@@ -55,11 +55,26 @@ async function readSmallFile(
 }
 
 /**
+ * Whether a path names a network share or a device, such as `\\host\share`
+ * on Windows, where either slash separates. Looking at such a path makes
+ * Windows sign in to the host. The paths checked here come from a checkout
+ * that nobody has reviewed, so one that names a share is never looked at.
+ */
+function isNetworkPath(path: string): boolean {
+  return /^[\\/]{2}/.test(path);
+}
+
+const NOT_A_REPOSITORY = { reason: "it is not inside a Git repository" };
+const ON_A_NETWORK_PATH = { reason: "its Git directory is on a network path" };
+
+/**
  * Finds the Git config file of the repository that contains the directory. In
  * a linked worktree or a submodule, `.git` is a file that points at the real
  * Git directory, and a worktree shares the config of its main repository.
  */
-async function findGitConfig(directory: string): Promise<string | undefined> {
+async function findGitConfig(
+  directory: string,
+): Promise<{ path: string } | { path?: undefined; reason: string }> {
   let current = resolve(directory);
   for (;;) {
     const dotGit = join(current, ".git");
@@ -68,27 +83,36 @@ async function findGitConfig(directory: string): Promise<string | undefined> {
       () => undefined,
     );
     if (kind === "directory") {
-      return join(dotGit, "config");
+      return { path: join(dotGit, "config") };
     }
     if (kind === "file") {
       const pointer = /^gitdir: (.+)$/m.exec(
         (await readSmallFile(dotGit)).text ?? "",
       );
       if (!pointer) {
-        return undefined;
+        return NOT_A_REPOSITORY;
       }
-      const gitDirectory = resolve(current, pointer[1].trim());
+      const target = pointer[1].trim();
+      if (isNetworkPath(target)) {
+        return ON_A_NETWORK_PATH;
+      }
+      const gitDirectory = resolve(current, target);
       const common = (
         await readSmallFile(join(gitDirectory, "commondir"))
       ).text?.trim();
-      return join(
-        common ? resolve(gitDirectory, common) : gitDirectory,
-        "config",
-      );
+      if (common && isNetworkPath(common)) {
+        return ON_A_NETWORK_PATH;
+      }
+      return {
+        path: join(
+          common ? resolve(gitDirectory, common) : gitDirectory,
+          "config",
+        ),
+      };
     }
     const parent = dirname(current);
     if (parent === current) {
-      return undefined;
+      return NOT_A_REPOSITORY;
     }
     current = parent;
   }
@@ -214,7 +238,12 @@ function includedFile(
   path: string,
   configDirectory: string,
 ): string | undefined {
-  if (path === "" || /[\\"]/.test(path) || path.startsWith("%(")) {
+  if (
+    path === "" ||
+    /[\\"]/.test(path) ||
+    path.startsWith("%(") ||
+    isNetworkPath(path)
+  ) {
     return undefined;
   }
   if (path.startsWith("~/")) {
@@ -283,10 +312,14 @@ async function includesMayChangeRemotes(
 export async function inferGithubRepository(
   cwd = process.cwd(),
 ): Promise<InferredGithubRepository> {
-  const configPath = await findGitConfig(cwd);
-  const text = configPath && (await readSmallFile(configPath)).text;
-  if (!configPath || text === undefined) {
-    return { reason: "it is not inside a Git repository" };
+  const found = await findGitConfig(cwd);
+  if (found.path === undefined) {
+    return found;
+  }
+  const configPath = found.path;
+  const text = (await readSmallFile(configPath)).text;
+  if (text === undefined) {
+    return NOT_A_REPOSITORY;
   }
   const config = parseGitConfig(text);
   if (!config) {
