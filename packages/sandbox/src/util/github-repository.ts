@@ -270,11 +270,12 @@ async function includesMayChangeRemotes(
  * basis for a choice, so they find nothing, as does a directory outside a Git
  * repository.
  *
- * This reads Git config files and never runs Git, for two reasons. The CLI
- * cannot depend on Git being installed on the host machine. And the directory
- * can be a checkout that nobody has reviewed, where running a program by name
- * can execute a file that the checkout supplies. With Git required and that
- * risk accepted, `git remote get-url --push origin` could do this work.
+ * This reads Git config files and never runs Git, because the CLI cannot
+ * depend on Git being installed on the host machine. With Git required,
+ * `git -C <directory> remote get-url --push origin` could do this work. It
+ * would have to start from a working directory outside the checkout: the
+ * directory can be a checkout that nobody has reviewed, and starting `git` by
+ * name from inside it can run a file named `git` that the checkout supplies.
  *
  * It does not apply URL rewrites or merge included files, and finds nothing
  * rather than work from part of the remotes.
