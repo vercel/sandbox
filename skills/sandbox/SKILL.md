@@ -221,7 +221,7 @@ const sandbox = await Sandbox.create({
 - `SANDBOX_GITHUB_CREDENTIAL_ACTIONS` lists every supported action. Request only what the task needs: `git:write` does not include `git:write-workflows` or `git:force-push`.
 - `actAs` chooses the GitHub account, as a numeric user ID or `"@username"`. When omitted, the API uses the GitHub account connected to the Vercel user who creates the sandbox, and creation fails if there is none. A caller that is not a user, such as a project OIDC token, must pass `actAs`.
 - Combine with npm: `credentials: { npm: true, github: [...] }`.
-- CLI: `sandbox create --credentials=github` inside a clone of the repository. Add `--credentials-github-repository OWNER/REPOSITORY`, `--credentials-github-actions`, or `--credentials-github-act-as` to change the repository, the actions, or the account. The CLI shows the request and asks before it creates the sandbox. With no terminal, it stops with exit code 2. Pass `--yes` only after a person has approved the request.
+- CLI: `sandbox create --credentials=github` inside a clone of the repository. Add `--credentials-github-repository OWNER/REPOSITORY`, `--credentials-github-actions`, or `--credentials-github-act-as` to change the repository, the actions, or the account.
 
 ### From Tarball
 
