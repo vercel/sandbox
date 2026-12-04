@@ -3,7 +3,7 @@ import { PassThrough } from "stream";
 import { consumeReadable } from "./utils/consume-readable.js";
 import { Sandbox, type SandboxMounts } from "./sandbox.js";
 import { Sandbox as SandboxSchema } from "./api-client/validators.js";
-import { Drive } from "@vercel/drives";
+import { Drive, DriveSnapshot } from "@vercel/drives";
 import { Snapshot } from "./snapshot.js";
 import { APIError } from "./api-client/api-error.js";
 import type {
@@ -908,23 +908,44 @@ function makeMountDrive() {
 const mountCases: {
   label: string;
   mount: SandboxMounts[string];
-  mode: "snapshot" | "read-write";
+  expected: NonNullable<SandboxMetaData["mounts"]>[string];
 }[] = [
-  { label: "Drive", mount: makeMountDrive(), mode: "read-write" },
   {
-    label: "Drive snapshot",
+    label: "Drive",
+    mount: makeMountDrive(),
+    expected: { drive: "my-drive", mode: "read-write" },
+  },
+  {
+    label: "ephemeral Drive snapshot",
     mount: makeMountDrive().snapshot(),
-    mode: "snapshot",
+    expected: { drive: "my-drive", mode: "snapshot" },
   },
   {
-    label: "named read-write",
+    label: "drive name with read-write mode",
     mount: { drive: "my-drive", mode: "read-write" },
-    mode: "read-write",
+    expected: { drive: "my-drive", mode: "read-write" },
   },
   {
-    label: "named snapshot",
+    label: "drive name with snapshot mode",
     mount: { drive: "my-drive", mode: "snapshot" },
-    mode: "snapshot",
+    expected: { drive: "my-drive", mode: "snapshot" },
+  },
+  {
+    label: "named Drive snapshot",
+    mount: new DriveSnapshot({
+      snapshot: {
+        id: "drivesnap_123",
+        name: "backup",
+        driveId: "drive_123",
+        driveName: "my-drive",
+        projectId: "proj_123",
+        region: "iad1",
+        maxSizeBytes: 1024,
+        sizeBytes: 0,
+        createdAt: 1,
+      },
+    }),
+    expected: { drive: "my-drive", mode: "snapshot", snapshot: "backup" },
   },
 ];
 
@@ -941,6 +962,19 @@ describe("Sandbox mount responses", () => {
     });
     expect(sandbox.mounts).toEqual({ "/data": { drive: "my-drive", mode } });
   });
+
+  it.each(["snapshot", "read-only", undefined])(
+    "preserves the snapshot name in a mount with mode %s",
+    (mode) => {
+      const sandbox = SandboxSchema.parse({
+        ...makeSandboxMetadata(),
+        mounts: { "/data": { drive: "my-drive", mode, snapshot: "backup" } },
+      });
+      expect(sandbox.mounts).toEqual({
+        "/data": { drive: "my-drive", mode: "snapshot", snapshot: "backup" },
+      });
+    },
+  );
 
   it("accepts absent and empty mounts", () => {
     expect(SandboxSchema.parse(makeSandboxMetadata()).mounts).toBeUndefined();
@@ -968,7 +1002,7 @@ describe("Sandbox mount responses", () => {
 describe("Sandbox.create mounts", () => {
   it.each(mountCases)(
     "sends $label mounts to the API",
-    async ({ mount, mode }) => {
+    async ({ mount, expected }) => {
       const mockFetch = vi.fn<typeof fetch>(
         async () =>
           new Response(
@@ -1006,7 +1040,7 @@ describe("Sandbox.create mounts", () => {
 
       const [, init] = mockFetch.mock.calls[0];
       expect(JSON.parse(String(init?.body)).mounts).toEqual({
-        "/mnt/storage": { drive: "my-drive", mode },
+        "/mnt/storage": expected,
       });
     },
   );
@@ -1015,7 +1049,7 @@ describe("Sandbox.create mounts", () => {
 describe("Sandbox.fork mounts", () => {
   it.each(mountCases)(
     "sends $label mounts to the API",
-    async ({ mount, mode }) => {
+    async ({ mount, expected }) => {
       const mockFetch = vi.fn<typeof fetch>(
         async () =>
           new Response(
@@ -1053,7 +1087,7 @@ describe("Sandbox.fork mounts", () => {
 
       const [, init] = mockFetch.mock.calls[0];
       expect(JSON.parse(String(init?.body)).mounts).toEqual({
-        "/mnt/storage": { drive: "my-drive", mode },
+        "/mnt/storage": expected,
       });
     },
   );
@@ -1062,8 +1096,8 @@ describe("Sandbox.fork mounts", () => {
 describe("Sandbox.update mounts", () => {
   it.each(mountCases)(
     "converts $label mounts and reflects the response",
-    async ({ mount, mode }) => {
-      const mounts = { "/mnt/storage": { drive: "my-drive", mode } };
+    async ({ mount, expected }) => {
+      const mounts = { "/mnt/storage": expected };
       const updateSandboxMock = vi.fn(async () => ({
         json: { sandbox: { ...makeSandboxMetadata(), mounts } },
       }));
