@@ -107,12 +107,11 @@ describe("renderCredentialsPreview", () => {
     ).toContain("  GitHub account  none, reading with Git needs no account\n");
   });
 
-  test("lists every grant, and npm and AI Gateway when they are requested", () => {
+  test("lists every grant, and npm when it is requested", () => {
     expect(
       renderCredentialsPreview({
         credentials: {
           npm: true,
-          aiGateway: true,
           github: [
             {
               repositories: ["acme/web", "acme/api"],
@@ -127,7 +126,6 @@ describe("renderCredentialsPreview", () => {
     ).toBe(`  Team            team_123
   Project         prj_123
   npm             the team's private packages
-  AI Gateway      calls as the sandbox's project
   Repositories    acme/web
                   acme/api
   Actions         git:write

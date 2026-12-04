@@ -359,16 +359,19 @@ export const Sandbox = z.object({
       z
         .object({
           drive: z.string(),
+          snapshot: z.string().optional(),
           // read-only is kept for backward-compatibility with existing mounts
           mode: z.enum(["snapshot", "read-write", "read-only"]).optional(),
         })
-        .transform((mount) => ({
-          drive: mount.drive,
-          mode:
-            mount.mode === "read-only"
-              ? ("snapshot" as const)
-              : (mount.mode ?? ("read-write" as const)),
-        })),
+        .transform(({ drive, mode, snapshot }) =>
+          mode === "snapshot" || mode === "read-only" || snapshot !== undefined
+            ? {
+                drive,
+                mode: "snapshot" as const,
+                ...(snapshot !== undefined && { snapshot }),
+              }
+            : { drive, mode: "read-write" as const },
+        ),
     )
     .optional(),
   snapshotExpiration: z.number().optional(),

@@ -138,7 +138,7 @@ export const create = cmd.command({
     {
       description:
         "Create a sandbox with access to a GitHub repository and actions that you choose",
-      command: `sandbox create --credentials-github-repository=acme/web --credentials-github-actions=git:read,issues:read`,
+      command: `sandbox create --credentials=github --credentials-github-repository=acme/web --credentials-github-actions=git:read,issues:read`,
     },
   ],
   async handler(input) {

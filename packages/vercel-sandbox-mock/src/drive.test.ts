@@ -49,6 +49,36 @@ describe("Drive", () => {
     expect((await Drive.list()).drives).toHaveLength(1);
   });
 
+  test("gets, lists, forks, and deletes named drive snapshots", async () => {
+    const drive = await Drive.getOrCreate({ name: "cache", maxSize: 1024 });
+    const otherDrive = await Drive.getOrCreate({ name: "other" });
+    const snapshot = await drive.snapshot({ name: "backup" });
+    const otherSnapshot = await otherDrive.snapshot({ name: snapshot.name });
+
+    expect(otherSnapshot.snapshotId).not.toBe(snapshot.snapshotId);
+    expect(await drive.getSnapshot({ name: snapshot.name })).toMatchObject({
+      snapshotId: snapshot.snapshotId,
+      driveId: drive.driveId,
+    });
+    expect((await drive.listSnapshots()).snapshots).toHaveLength(1);
+    await expect(drive.snapshot({ name: snapshot.name })).rejects.toMatchObject(
+      {
+        response: { status: 409 },
+      },
+    );
+
+    const fork = await snapshot.fork({ name: "cache-fork" });
+    expect(fork.parentDriveId).toBe(drive.driveId);
+    expect(fork.maxSize).toBe(snapshot.maxSize);
+
+    await snapshot.delete();
+    await expect(
+      drive.getSnapshot({ name: snapshot.name }),
+    ).rejects.toMatchObject({ response: { status: 404 } });
+    expect((await drive.listSnapshots()).snapshots).toEqual([]);
+    expect((await otherDrive.listSnapshots()).snapshots).toHaveLength(1);
+  });
+
   test("forks a drive and deletes the child without changing the parent", async () => {
     const parent = await Drive.getOrCreate({
       name: "cache",

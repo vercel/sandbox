@@ -21,7 +21,6 @@ afterAll(() => rmSync(directory, { recursive: true, force: true }));
 
 const credentials: SandboxCredentials = {
   npm: true,
-  aiGateway: true,
   github: [
     {
       repositories: ["acme/web"],
