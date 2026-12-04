@@ -3,6 +3,7 @@ import type { AuthHeadersProvider } from "@vercel/sandbox";
 import { app } from "./app";
 import { setAuthHeadersProvider } from "./auth-headers";
 import { telemetry } from "./telemetry";
+import { exitCodeOf } from "./error";
 
 export function createApp(opts: {
   withoutAuth: boolean;
@@ -22,7 +23,7 @@ export function createApp(opts: {
         await runCmd(await app(args, opts), args);
         telemetry.trackExitCode(0);
       } catch (error) {
-        telemetry.trackExitCode(1);
+        telemetry.trackExitCode(exitCodeOf(error));
         throw error;
       } finally {
         await telemetry.flush();
