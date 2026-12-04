@@ -8,7 +8,7 @@ import {
 import { fail } from "../util/fail";
 import { readJsonInput } from "../util/read-json-input";
 
-export const CREDENTIAL_PROVIDERS = ["npm", "ai-gateway"] as const;
+export const CREDENTIAL_PROVIDERS = ["npm", "github"] as const;
 export type CredentialProvider = (typeof CREDENTIAL_PROVIDERS)[number];
 
 function isCredentialProvider(value: string): value is CredentialProvider {
@@ -49,7 +49,7 @@ export const credentials = cmd.option({
   long: "credentials",
   type: cmd.optional(credentialProviderListType),
   description:
-    "Comma-separated Vercel managed credentials to inject into the sandbox network policy.",
+    "Comma-separated Vercel managed credentials to inject into the sandbox network policy. npm lets the sandbox install your team's private packages. github (experimental) lets it use Git and the GitHub API on the repository named by --credentials-github-repository, which is cloned into the sandbox.",
 });
 
 /**
@@ -82,10 +82,17 @@ function isGithubAction(value: string): value is SandboxGitHubCredentialAction {
   );
 }
 
-function isGithubActor(value: string): boolean {
-  return value.startsWith("@")
-    ? GITHUB_USERNAME.test(value.slice(1))
-    : GITHUB_USER_ID.test(value);
+/**
+ * Reads a GitHub account as the API takes it: a numeric user ID as it is, or
+ * a username with `@` in front. Digits alone are a user ID, so a username
+ * made only of digits needs its `@`. Anything else is not an account.
+ */
+function githubActor(value: string): string | undefined {
+  if (/^[0-9]+$/.test(value)) {
+    return GITHUB_USER_ID.test(value) ? value : undefined;
+  }
+  const username = value.startsWith("@") ? value.slice(1) : value;
+  return GITHUB_USERNAME.test(username) ? `@${username}` : undefined;
 }
 
 /**
@@ -110,8 +117,9 @@ export const githubActionListType = cmd.extendType(cmd.string, {
     if (items.length === 0) {
       throw new Error("GitHub actions cannot be empty.");
     }
-    // GitHub API actions may drop their prefix: issues:read is
-    // github:issues:read. Git actions always keep git:.
+    // Shorthand for the command line: an action with neither prefix is a
+    // GitHub API action, so issues:read means github:issues:read. A Git
+    // action is always written with git:.
     const named = items.map((item) =>
       item.startsWith("git:") || item.startsWith("github:")
         ? item
@@ -133,10 +141,8 @@ export const githubActionListType = cmd.extendType(cmd.string, {
 export const githubActorType = cmd.extendType(cmd.string, {
   displayName: "USER",
   async from(value) {
-    // Digits alone are a user ID. Every other value is a username.
-    const actor =
-      /^[0-9]+$/.test(value) || value.startsWith("@") ? value : `@${value}`;
-    if (!isGithubActor(actor)) {
+    const actor = githubActor(value);
+    if (actor === undefined) {
       fail(
         "Invalid --credentials-github-act-as value.",
         "Use a GitHub username, for example octocat, or a numeric GitHub user ID.",
@@ -149,20 +155,20 @@ export const githubActorType = cmd.extendType(cmd.string, {
 export const credentialsGithubRepository = cmd.option({
   long: "credentials-github-repository",
   type: cmd.optional({ ...cmd.string, displayName: "REPOSITORY" }),
-  description: `GitHub repository, as OWNER/REPOSITORY, to clone into the sandbox and give it Git and GitHub API access to, with Vercel managed credentials and no GitHub token inside the sandbox. Without --credentials-github-actions, the sandbox may: ${DEFAULT_GITHUB_ACTIONS.join(", ")}. (experimental)`,
+  description: `With --credentials=github: the GitHub repository, as OWNER/REPOSITORY, to clone into the sandbox and give it Git and GitHub API access to, with Vercel managed credentials and no GitHub token inside the sandbox. Without --credentials-github-actions, the sandbox may: ${DEFAULT_GITHUB_ACTIONS.join(", ")}. (experimental)`,
 });
 
 export const credentialsGithubActions = cmd.option({
   long: "credentials-github-actions",
   type: cmd.optional(githubActionListType),
-  description: `Comma-separated actions the sandbox may perform on the repository. They replace the default actions, including Git access. GitHub API actions may drop the github: prefix, for example issues:read. Supported: ${SANDBOX_GITHUB_CREDENTIAL_ACTIONS.join(", ")}. (experimental)`,
+  description: `With --credentials=github: comma-separated actions the sandbox may perform on the repository. They replace the default actions, including Git access. A GitHub API action can be written without github:, so issues:read means github:issues:read. Supported: ${SANDBOX_GITHUB_CREDENTIAL_ACTIONS.join(", ")}. (experimental)`,
 });
 
 export const credentialsGithubActAs = cmd.option({
   long: "credentials-github-act-as",
   type: cmd.optional(githubActorType),
   description:
-    "GitHub username or numeric user ID the sandbox acts as, which also authors its commits. Defaults to the GitHub account connected to your Vercel account. (experimental)",
+    "With --credentials=github: the GitHub username or numeric user ID the sandbox acts as, which also authors its commits. Defaults to the GitHub account connected to your Vercel account. (experimental)",
 });
 
 /**
@@ -170,11 +176,11 @@ export const credentialsGithubActAs = cmd.option({
  * reads a file that uses every field listed here.
  */
 export const CREDENTIALS_FILE_SCHEMA = `The file holds the SDK's credentials option as JSON. Keys marked ? are optional; unknown keys are rejected.
-      credentials = { "npm"?: true, "aiGateway"?: true, "github"?: [grant, ...] }
+      credentials = { "npm"?: true, "github"?: [grant, ...] }
       grant       = { "repositories": ["<OWNER/REPOSITORY>", ...], "actions": ["<action>", ...],
-                      "actAs"?: "<numeric GitHub user ID>" | "@<username>" }
+                      "actAs"?: "<GitHub username>" | "<numeric GitHub user ID>" }
     Each grant gives its actions on its repositories. Actions use their full names, as listed for --credentials-github-actions.
-    Example: {"github":[{"repositories":["acme/web"],"actions":["git:write","github:pull-request:create"],"actAs":"@octocat"}]}`;
+    Example: {"github":[{"repositories":["acme/web"],"actions":["git:write","github:pull-request:create"],"actAs":"octocat"}]}`;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -234,10 +240,8 @@ function githubGrantIssues(grant: unknown, path: string): string[] {
       "unsupported action",
     ),
     ...("actAs" in grant &&
-    !(typeof grant.actAs === "string" && isGithubActor(grant.actAs))
-      ? [
-          `${path}.actAs: must be a numeric GitHub user ID or an @-prefixed username`,
-        ]
+    !(typeof grant.actAs === "string" && githubActor(grant.actAs) !== undefined)
+      ? [`${path}.actAs: must be a GitHub username or a numeric user ID`]
       : []),
   ];
 }
@@ -251,14 +255,11 @@ function credentialsIssues(json: unknown): string[] {
     return ["must be an object"];
   }
   if (Object.keys(json).length === 0) {
-    return ["must request at least one of npm, aiGateway, or github"];
+    return ["must request at least one of npm or github"];
   }
   return [
-    ...unknownKeyIssues(json, ["npm", "aiGateway", "github"], ""),
+    ...unknownKeyIssues(json, ["npm", "github"], ""),
     ...("npm" in json && json.npm !== true ? ["npm: must be true"] : []),
-    ...("aiGateway" in json && json.aiGateway !== true
-      ? ["aiGateway: must be true"]
-      : []),
     ...(!("github" in json)
       ? []
       : !Array.isArray(json.github)
@@ -298,7 +299,16 @@ export async function readCredentialsFile(
       CREDENTIALS_FILE_SCHEMA,
     );
   }
-  return json as SandboxCredentials;
+  const credentials = json as SandboxCredentials;
+  return {
+    ...credentials,
+    ...(credentials.github && {
+      github: credentials.github.map((grant) => ({
+        ...grant,
+        ...(grant.actAs !== undefined && { actAs: githubActor(grant.actAs) }),
+      })),
+    }),
+  };
 }
 
 const credentialsFileType = cmd.extendType(cmd.string, {

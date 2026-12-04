@@ -86,6 +86,7 @@ describe("config command", () => {
       "mounts",
       "my-sandbox",
       "--mount=data:/mnt/data:snapshot",
+      "--mount=archive:/mnt/archive:snapshot=backup",
       "--mount=cache:/mnt/cache",
       "--scope=team",
       "--project=proj",
@@ -94,6 +95,11 @@ describe("config command", () => {
     expect(mockUpdate).toHaveBeenCalledWith({
       mounts: {
         "/mnt/data": { drive: "data", mode: "snapshot" },
+        "/mnt/archive": {
+          drive: "archive",
+          mode: "snapshot",
+          snapshot: "backup",
+        },
         "/mnt/cache": { drive: "cache", mode: "read-write" },
       },
     });
@@ -212,6 +218,32 @@ describe("config command", () => {
     const output = log.mock.calls.map(([line]) => String(line)).join("\n");
     expect(output).toMatch(/Failover regions\s+-/);
     log.mockRestore();
+  });
+
+  test("list prints the drive snapshot name", async () => {
+    mockGet.mockResolvedValue(
+      fakeSandbox({
+        mounts: {
+          "/mnt/archive": {
+            drive: "archive",
+            mode: "snapshot",
+            snapshot: "backup",
+          },
+        },
+      }),
+    );
+    using log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const { config } = await import("../../src/commands/config.ts");
+    await cmd.run(config, [
+      "list",
+      "my-sandbox",
+      "--scope=team",
+      "--project=proj",
+    ]);
+
+    expect(log.mock.calls.flat().join("\n")).toContain(
+      "archive:/mnt/archive:snapshot=backup",
+    );
   });
 
   describe("network-policy", () => {

@@ -72,27 +72,13 @@ describe("create command", () => {
     );
   });
 
-  test("requests AI Gateway credentials with --credentials=ai-gateway", async () => {
-    const { create } = await import("../../src/commands/create.ts");
-    await cmd.run(create, [
-      "--credentials=npm,ai-gateway",
-      "--scope=team",
-      "--project=proj",
-      "--silent",
-    ]);
-
-    expect(mockCreate).toHaveBeenCalledWith(
-      expect.objectContaining({ credentials: { npm: true, aiGateway: true } }),
-    );
-  });
-
   test("rejects credentials it does not support, listing the supported ones", async () => {
     const { credentialProviderListType } = await import(
       "../../src/args/credentials.ts"
     );
 
-    await expect(credentialProviderListType.from("npm,github")).rejects.toThrow(
-      "Unsupported credentials: github. Supported: npm, ai-gateway.",
+    await expect(credentialProviderListType.from("npm,gitlab")).rejects.toThrow(
+      "Unsupported credentials: gitlab. Supported: npm, github.",
     );
   });
 
@@ -128,7 +114,7 @@ describe("create command", () => {
   test("requests GitHub credentials and clones the repository", async () => {
     const { create } = await import("../../src/commands/create.ts");
     await cmd.run(create, [
-      "--credentials=npm",
+      "--credentials=npm,github",
       "--credentials-github-repository=acme/web",
       "--credentials-github-actions=git:write,pull-request:create",
       "--credentials-github-act-as=octocat",
@@ -217,6 +203,7 @@ describe("create command", () => {
 
     const error = await cmd
       .run(create, [
+        "--credentials=github",
         "--credentials-github-repository=https://ghp_secret@github.com/acme/web",
         "--scope=team",
         "--project=proj",
@@ -240,6 +227,7 @@ describe("create command", () => {
     await expect(
       cmd.run(create, [
         "--snapshot=snap_123",
+        "--credentials=github",
         "--credentials-github-repository=acme/web",
         "--scope=team",
         "--project=proj",

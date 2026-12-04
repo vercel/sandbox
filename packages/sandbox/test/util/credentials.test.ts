@@ -37,15 +37,13 @@ describe("buildCredentials", () => {
     });
   });
 
-  test("requests AI Gateway credentials for --credentials=ai-gateway", () => {
-    expect(buildCredentials({ ...empty, credentials: ["ai-gateway"] })).toEqual(
-      { credentials: { aiGateway: true } },
-    );
-  });
-
-  test("a repository alone gets the default actions and is cloned", () => {
+  test("--credentials=github requests the default actions on the repository and clones it", () => {
     expect(
-      buildCredentials({ ...empty, credentialsGithubRepository: "acme/web" }),
+      buildCredentials({
+        ...empty,
+        credentials: ["github"],
+        credentialsGithubRepository: "acme/web",
+      }),
     ).toEqual({
       credentials: {
         github: [
@@ -68,6 +66,7 @@ describe("buildCredentials", () => {
     expect(
       buildCredentials({
         ...empty,
+        credentials: ["github"],
         credentialsGithubRepository: "acme/web",
         credentialsGithubActions: ["github:issues:read"],
         credentialsGithubActAs: "@octocat",
@@ -83,31 +82,43 @@ describe("buildCredentials", () => {
     });
   });
 
-  test("combines npm and AI Gateway with explicit GitHub options", () => {
+  test("combines npm with github", () => {
     expect(
       buildCredentials({
         ...empty,
-        credentials: ["npm", "ai-gateway"],
+        credentials: ["npm", "github"],
         credentialsGithubRepository: "acme/web",
         credentialsGithubActions: ["git:read"],
       }).credentials,
     ).toEqual({
       npm: true,
-      aiGateway: true,
       github: [{ repositories: ["acme/web"], actions: ["git:read"] }],
     });
   });
 
   test.each([
     [
+      "--credentials-github-repository",
+      { credentialsGithubRepository: "acme/web" },
+    ],
+    [
       "--credentials-github-actions",
       { credentialsGithubActions: ["git:write" as const] },
     ],
     ["--credentials-github-act-as", { credentialsGithubActAs: "@octocat" }],
-  ])("%s needs a repository", (option, args) => {
-    expect(failure({ ...empty, ...args })).toBe(
+  ])("%s needs github in --credentials", (option, args) => {
+    const message = [
+      `${option} needs github in --credentials.`,
+      "hint: Add --credentials=github. The --credentials-github-* options change what it requests.",
+    ].join("\n");
+    expect(failure({ ...empty, ...args })).toBe(message);
+    expect(failure({ ...empty, credentials: ["npm"], ...args })).toBe(message);
+  });
+
+  test("--credentials=github needs a repository", () => {
+    expect(failure({ ...empty, credentials: ["github"] })).toBe(
       [
-        `${option} needs a repository.`,
+        "--credentials=github needs a repository.",
         "hint: Add --credentials-github-repository OWNER/REPOSITORY.",
       ].join("\n"),
     );

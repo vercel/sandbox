@@ -130,6 +130,7 @@ describe("built package", () => {
     const { status, output } = run([
       path.join(outRoot, "bin/sandbox.mjs"),
       "create",
+      "--credentials=github",
       "--credentials-github-repository=https://ghp_secret@github.com/acme/web",
       "--scope=team",
       "--project=proj",

@@ -40,31 +40,36 @@ export function buildCredentials(args: CredentialsArgs): CredentialsRequest {
     return { credentials: credentialsFile };
   }
 
-  const managed: SandboxCredentials = {
-    ...(providers?.includes("npm") && { npm: true }),
-    ...(providers?.includes("ai-gateway") && { aiGateway: true }),
-  };
+  const npm = providers?.includes("npm") ? { npm: true as const } : undefined;
 
-  if (repository === undefined) {
+  if (!providers?.includes("github")) {
     const orphan =
-      actions !== undefined
-        ? "--credentials-github-actions"
-        : actAs !== undefined
-          ? "--credentials-github-act-as"
-          : undefined;
+      repository !== undefined
+        ? "--credentials-github-repository"
+        : actions !== undefined
+          ? "--credentials-github-actions"
+          : actAs !== undefined
+            ? "--credentials-github-act-as"
+            : undefined;
     if (orphan !== undefined) {
       fail(
-        `${orphan} needs a repository.`,
-        "Add --credentials-github-repository OWNER/REPOSITORY.",
+        `${orphan} needs github in --credentials.`,
+        "Add --credentials=github. The --credentials-github-* options change what it requests.",
       );
     }
-    return Object.keys(managed).length > 0 ? { credentials: managed } : {};
+    return npm ? { credentials: npm } : {};
+  }
+  if (repository === undefined) {
+    fail(
+      "--credentials=github needs a repository.",
+      "Add --credentials-github-repository OWNER/REPOSITORY.",
+    );
   }
   checkGithubRepository(repository);
 
   return {
     credentials: {
-      ...managed,
+      ...npm,
       github: [
         {
           repositories: [repository],
@@ -83,6 +88,7 @@ export function buildCredentials(args: CredentialsArgs): CredentialsRequest {
  */
 export function requestsGithubAccess(args: CredentialsArgs): boolean {
   return (
+    (args.credentials?.includes("github") ?? false) ||
     args.credentialsGithubRepository !== undefined ||
     args.credentialsGithubActions !== undefined ||
     args.credentialsGithubActAs !== undefined ||

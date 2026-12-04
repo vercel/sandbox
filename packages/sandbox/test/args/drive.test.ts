@@ -41,6 +41,22 @@ describe("drive arguments", () => {
     });
   });
 
+  test.each(["cache:/data:snapshot=", "cache:/data:snapshot= "])(
+    "rejects a mount with an empty snapshot name: %s",
+    (mount) => {
+      expect(() => parseDriveMount(mount)).toThrow(
+        "Drive snapshot name cannot be empty.",
+      );
+    },
+  );
+
+  test.each([
+    "cache:/data:snapshot:backup",
+    "cache:/data:snapshot=backup:extra",
+  ])("rejects an invalid named mount: %s", (mount) => {
+    expect(() => parseDriveMount(mount)).toThrow("Invalid drive mount:");
+  });
+
   test("leaves mount path validation to the API", () => {
     expect(parseDriveMount("cache:data")).toEqual({
       drive: "cache",

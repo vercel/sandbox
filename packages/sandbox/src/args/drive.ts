@@ -1,14 +1,19 @@
 import * as cmd from "cmd-ts";
 import chalk from "chalk";
-import type { SandboxMountMode, Sandbox } from "@vercel/sandbox";
+import type { Sandbox } from "@vercel/sandbox";
 
-export interface DriveMount {
+export type DriveMount = {
   drive: string;
   path: string;
-  mode?: SandboxMountMode;
-}
+} & (
+  | { mode?: "read-write"; snapshot?: never }
+  | { mode: "snapshot"; snapshot?: string }
+);
 
 export type DriveMounts = NonNullable<Sandbox["mounts"]>;
+
+const mountFormat =
+  'Use "drive:/path[:snapshot|read-write]" or "drive:/path:snapshot=name".';
 
 export const driveName = cmd.extendType(cmd.string, {
   displayName: "name",
@@ -23,9 +28,8 @@ export const driveName = cmd.extendType(cmd.string, {
 });
 
 export const driveMount = cmd.extendType(cmd.string, {
-  displayName: "drive:path[:mode]",
-  description:
-    'Drive mount in the format "drive:/path[:snapshot|read-write]".',
+  displayName: "drive:path[:mode[=name]]",
+  description: mountFormat,
   async from(input) {
     return parseDriveMount(input);
   },
@@ -35,11 +39,11 @@ export const driveMounts = cmd.extendType(cmd.array(driveMount), {
   async from(input): Promise<DriveMounts> {
     const mounts: DriveMounts = Object.create(null);
 
-    for (const mount of input) {
-      mounts[mount.path] = {
-        drive: mount.drive,
-        mode: mount.mode ?? "read-write",
-      };
+    for (const { path, ...mount } of input) {
+      mounts[path] =
+        mount.mode === "snapshot"
+          ? mount
+          : { drive: mount.drive, mode: "read-write" };
     }
 
     return mounts;
@@ -49,8 +53,7 @@ export const driveMounts = cmd.extendType(cmd.array(driveMount), {
 export const mounts = cmd.multioption({
   long: "mount",
   type: driveMounts,
-  description:
-    'Attach a drive to the sandbox. Format: "drive:/path[:snapshot|read-write]".',
+  description: `Attach a drive to the sandbox. ${mountFormat}`,
 });
 
 // Binary multipliers. The docs describe drive sizes in GiB and TiB and the
@@ -69,7 +72,9 @@ const SIZE_MULTIPLIERS: Record<string, number> = {
  * like "2TiB" can never be sent to the API as 2 bytes.
  */
 export function parseDriveSize(input: string): number {
-  const match = /^\s*(\d+(?:\.\d+)?)\s*(?:([kmgt])(?:i?b)?|b)?\s*$/i.exec(input);
+  const match = /^\s*(\d+(?:\.\d+)?)\s*(?:([kmgt])(?:i?b)?|b)?\s*$/i.exec(
+    input,
+  );
   const invalid = () =>
     new Error(
       `Invalid size "${input}". Use bytes or a size with a unit, e.g. 200GiB or 2TiB.`,
@@ -107,29 +112,49 @@ export const driveRegion = cmd.extendType(cmd.string, {
 
 export function parseDriveMount(input: string): DriveMount {
   const [drive, path, mode, ...rest] = input.split(":");
-  const validModes: SandboxMountMode[] = ["snapshot", "read-write"];
 
   if (rest.length > 0 || !drive || path === undefined) {
     throw new Error(
       [
         `Invalid drive mount: ${input}.`,
-        `${chalk.bold("hint:")} Use "drive:/path" or "drive:/path:snapshot".`,
+        `${chalk.bold("hint:")} ${mountFormat}`,
       ].join("\n"),
     );
   }
 
-  if (mode !== undefined && !validModes.includes(mode as SandboxMountMode)) {
-    throw new Error(
-      [
-        `Invalid drive mount mode: ${mode}.`,
-        `${chalk.bold("hint:")} Valid modes are: ${validModes.join(", ")}`,
-      ].join("\n"),
-    );
+  if (mode?.startsWith("snapshot=")) {
+    const snapshot = mode.slice("snapshot=".length).trim();
+    if (!snapshot) {
+      throw new Error("Drive snapshot name cannot be empty.");
+    }
+    return { drive, path, mode: "snapshot", snapshot };
   }
 
-  return {
-    drive,
-    path,
-    mode: mode as DriveMount["mode"],
-  };
+  if (mode === undefined || mode === "snapshot" || mode === "read-write") {
+    return { drive, path, mode };
+  }
+
+  throw new Error(
+    [
+      `Invalid drive mount mode: ${mode}.`,
+      `${chalk.bold("hint:")} ${mountFormat}`,
+    ].join("\n"),
+  );
+}
+
+export function formatMounts(mounts: Sandbox["mounts"]): string {
+  const entries = Object.entries(mounts ?? {});
+  if (entries.length === 0) {
+    return "-";
+  }
+
+  return entries
+    .map(([path, mount]) => {
+      const mode =
+        mount.mode === "snapshot" && mount.snapshot !== undefined
+          ? `snapshot=${mount.snapshot}`
+          : mount.mode;
+      return `${mount.drive}:${path}:${mode}`;
+    })
+    .join(", ");
 }
