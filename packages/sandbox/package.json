@@ -41,7 +41,7 @@
     "@vercel/sandbox": "workspace:*",
     "async-retry": "1.3.3",
     "debug": "^4.4.1",
-    "ws": "^8.21.0",
+    "ws": "^8.23.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -49,7 +49,7 @@
     "@types/debug": "^4.1.12",
     "@types/ms": "^2.1.0",
     "@types/node": "^22.15.12",
-    "@types/ws": "^8.18.1",
+    "@types/ws": "^8.18.2",
     "@vercel/cli-config": "0.2.4",
     "@vercel/detect-agent": "1.2.7",
     "@vercel/oidc": "^4.0.0",
