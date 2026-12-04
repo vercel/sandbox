@@ -1,5 +1,45 @@
 # @vercel/sandbox-mock
 
+## 5.2.0
+
+### Minor Changes
+
+- Add support for long-lived, read-only named drives snapshots. ([#529](https://github.com/vercel/sandbox/pull/529))
+
+  Ephemeral, read-only snapshots with `drive.snapshot()` are still supported, but are discarded immediately after unmount.
+  Named snapshots can be preserved for as long as needed and forked back into new writable drives.
+
+  ```ts
+  import { Drive } from "@vercel/drives";
+  import { Sandbox } from "@vercel/sandbox";
+
+  const drive = await Drive.getOrCreate({ name: "cache" });
+  const snapshot = await drive.snapshot({ name: "snapshot-name" });
+
+  await Sandbox.create({
+    mounts: {
+      "/data": snapshot,
+    },
+  });
+  ```
+
+  You can list, delete, or fork drives snapshots into a new writable drive:
+
+  ```ts
+  // Create a read-write fork of a read-only snapshot
+  const newDrive = await snapshot.fork({ name: "snapshot-fork" });
+
+  // Delete a snapshot
+  await snapshot.delete();
+  // List all snapshots of a drive
+  await drive.listSnapshots();
+  ```
+
+### Patch Changes
+
+- Updated dependencies [[`39f1053ce21e2fad11d39fbfe1ed15ff5db7168c`](https://github.com/vercel/sandbox/commit/39f1053ce21e2fad11d39fbfe1ed15ff5db7168c), [`31b36ca0179c7d8387fdfb2a0e295c10d19643c8`](https://github.com/vercel/sandbox/commit/31b36ca0179c7d8387fdfb2a0e295c10d19643c8)]:
+  - @vercel/sandbox@5.2.0
+
 ## 5.1.0
 
 ### Patch Changes

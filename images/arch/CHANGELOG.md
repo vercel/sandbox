@@ -1,5 +1,14 @@
 # sandbox-image-arch
 
+## 0.1.2
+
+### Patch Changes
+
+- Refresh Ubuntu's base image and package snapshot with Git, jq, Expat, ([#507](https://github.com/vercel/sandbox/pull/507))
+  Kerberos, SQLite, rsync, and zip security fixes. Update Node.js 24 and 26,
+  Arch and Amazon Linux base images, packaging, GitHub CLI, Claude Code,
+  Codex, Pi, and fx within their existing release lines.
+
 ## 0.1.1
 
 ### Patch Changes
