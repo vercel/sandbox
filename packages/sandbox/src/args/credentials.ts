@@ -1,6 +1,6 @@
 import * as cmd from "cmd-ts";
 
-export const CREDENTIAL_PROVIDERS = ["npm", "ai-gateway"] as const;
+export const CREDENTIAL_PROVIDERS = ["npm"] as const;
 export type CredentialProvider = (typeof CREDENTIAL_PROVIDERS)[number];
 
 function isCredentialProvider(value: string): value is CredentialProvider {
