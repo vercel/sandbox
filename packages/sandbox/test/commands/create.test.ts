@@ -155,6 +155,7 @@ describe("create command", () => {
     try {
       await expect(
         cmd.run(create, [
+          "--credentials=github",
           "--credentials-github-repository=acme/web",
           "--scope=team",
           "--project=proj",
