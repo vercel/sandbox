@@ -116,7 +116,17 @@ Options:
     --region <REGION>                                  Region to create the sandbox in (defaults to iad1; any Vercel region is supported, e.g. sfo1, fra1, hnd1, syd1) [optional]
     --failover-regions <REGION,...|none>               Comma-separated regions the sandbox can fail over to (e.g. --failover-regions sfo1,fra1). Must not include the sandbox region. Pass "none" for no failover regions, overriding the project default. [optional]
     --network-id <NETWORK_ID>                          Secure Compute network ID from your team's Settings > Networking (requires an Enterprise plan) [optional]
-    --credentials <PROVIDER,...>                       Comma-separated Vercel managed credentials to inject into the sandbox network policy. [optional]
+    --credentials <PROVIDER,...>                       Comma-separated Vercel managed credentials to inject into the sandbox network policy. npm lets the sandbox install your team's private packages. github (experimental) lets it use Git and the GitHub API on the repository named by --credentials-github-repository, which is cloned into the sandbox. [optional]
+    --credentials-github-repository <REPOSITORY>       With --credentials=github: the GitHub repository, as OWNER/REPOSITORY, to clone into the sandbox and give it Git and GitHub API access to, with Vercel managed credentials and no GitHub token inside the sandbox. Without --credentials-github-actions, the sandbox may: github:issues:read, github:issues:comment, github:pull-request:create, git:write. (experimental) [optional]
+    --credentials-github-actions <ACTION,...>          With --credentials=github: comma-separated actions the sandbox may perform on the repository. They replace the default actions, including Git access. A GitHub API action can be written without github:, so issues:read means github:issues:read. Supported: git:read, git:write, git:write-workflows, git:force-push, github:pull-request:create, github:pull-request:get, github:pull-request:update, github:pull-request:comment, github:issues:read, github:issues:create, github:issues:update, github:issues:comment, github:labels:read, github:labels:write, github:ci-status:read, github:repository:read, github:repository-permissions:read. (experimental) [optional]
+    --credentials-github-act-as <USER>                 With --credentials=github: the GitHub username or numeric user ID the sandbox acts as, which also authors its commits. Defaults to the GitHub account connected to your Vercel account. (experimental) [optional]
+    --credentials-file <FILE>                          Read the whole credentials request from a JSON file (use - for stdin). Use it for requests the other options cannot express, such as several repositories. Nothing is cloned into the sandbox. Cannot be combined with the other credentials options. (experimental)
+    The file holds the SDK's credentials option as JSON. Keys marked ? are optional; unknown keys are rejected.
+      credentials = { "npm"?: true, "github"?: [grant, ...] }
+      grant       = { "repositories": ["<OWNER/REPOSITORY>", ...], "actions": ["<action>", ...],
+                      "actAs"?: "<GitHub username>" | "<numeric GitHub user ID>" }
+    Each grant gives its actions on its repositories. Actions use their full names, as listed for --credentials-github-actions.
+    Example: {"github":[{"repositories":["acme/web"],"actions":["git:write","github:pull-request:create"],"actAs":"octocat"}]} [optional]
     --snapshot-expiration <DURATION|none>              Default snapshot expiration. Use "none" or 0 for no expiration. Example: 7d, 30d [optional]
     --keep-last-snapshots <COUNT>                      Keep only the N most recent snapshots of this sandbox (1-10). [optional]
     --keep-last-snapshots-for <DURATION|none>          Expiration applied to kept snapshots. Use "none" or 0 for no expiration. Example: 7d, 30d [optional]
@@ -197,7 +207,17 @@ Options:
     --region <REGION>                                  Region to create the sandbox in (defaults to iad1; any Vercel region is supported, e.g. sfo1, fra1, hnd1, syd1) [optional]
     --failover-regions <REGION,...|none>               Comma-separated regions the sandbox can fail over to (e.g. --failover-regions sfo1,fra1). Must not include the sandbox region. Pass "none" for no failover regions, overriding the project default. [optional]
     --network-id <NETWORK_ID>                          Secure Compute network ID from your team's Settings > Networking (requires an Enterprise plan) [optional]
-    --credentials <PROVIDER,...>                       Comma-separated Vercel managed credentials to inject into the sandbox network policy. [optional]
+    --credentials <PROVIDER,...>                       Comma-separated Vercel managed credentials to inject into the sandbox network policy. npm lets the sandbox install your team's private packages. github (experimental) lets it use Git and the GitHub API on the repository named by --credentials-github-repository, which is cloned into the sandbox. [optional]
+    --credentials-github-repository <REPOSITORY>       With --credentials=github: the GitHub repository, as OWNER/REPOSITORY, to clone into the sandbox and give it Git and GitHub API access to, with Vercel managed credentials and no GitHub token inside the sandbox. Without --credentials-github-actions, the sandbox may: github:issues:read, github:issues:comment, github:pull-request:create, git:write. (experimental) [optional]
+    --credentials-github-actions <ACTION,...>          With --credentials=github: comma-separated actions the sandbox may perform on the repository. They replace the default actions, including Git access. A GitHub API action can be written without github:, so issues:read means github:issues:read. Supported: git:read, git:write, git:write-workflows, git:force-push, github:pull-request:create, github:pull-request:get, github:pull-request:update, github:pull-request:comment, github:issues:read, github:issues:create, github:issues:update, github:issues:comment, github:labels:read, github:labels:write, github:ci-status:read, github:repository:read, github:repository-permissions:read. (experimental) [optional]
+    --credentials-github-act-as <USER>                 With --credentials=github: the GitHub username or numeric user ID the sandbox acts as, which also authors its commits. Defaults to the GitHub account connected to your Vercel account. (experimental) [optional]
+    --credentials-file <FILE>                          Read the whole credentials request from a JSON file (use - for stdin). Use it for requests the other options cannot express, such as several repositories. Nothing is cloned into the sandbox. Cannot be combined with the other credentials options. (experimental)
+    The file holds the SDK's credentials option as JSON. Keys marked ? are optional; unknown keys are rejected.
+      credentials = { "npm"?: true, "github"?: [grant, ...] }
+      grant       = { "repositories": ["<OWNER/REPOSITORY>", ...], "actions": ["<action>", ...],
+                      "actAs"?: "<GitHub username>" | "<numeric GitHub user ID>" }
+    Each grant gives its actions on its repositories. Actions use their full names, as listed for --credentials-github-actions.
+    Example: {"github":[{"repositories":["acme/web"],"actions":["git:write","github:pull-request:create"],"actAs":"octocat"}]} [optional]
     --snapshot-expiration <DURATION|none>              Default snapshot expiration. Use "none" or 0 for no expiration. Example: 7d, 30d [optional]
     --keep-last-snapshots <COUNT>                      Keep only the N most recent snapshots of this sandbox (1-10). [optional]
     --keep-last-snapshots-for <DURATION|none>          Expiration applied to kept snapshots. Use "none" or 0 for no expiration. Example: 7d, 30d [optional]
@@ -262,6 +282,10 @@ Examples:
 – Create a sandbox that can install your team's private npm packages
 
   $ sandbox create --credentials=npm
+
+– Create a sandbox that clones a GitHub repository and can open pull requests on it
+
+  $ sandbox create --credentials=github --credentials-github-repository=acme/web
 ```
 
 ## `sandbox sh`
@@ -288,7 +312,17 @@ Options:
     --region <REGION>                                  Region to create the sandbox in (defaults to iad1; any Vercel region is supported, e.g. sfo1, fra1, hnd1, syd1) [optional]
     --failover-regions <REGION,...|none>               Comma-separated regions the sandbox can fail over to (e.g. --failover-regions sfo1,fra1). Must not include the sandbox region. Pass "none" for no failover regions, overriding the project default. [optional]
     --network-id <NETWORK_ID>                          Secure Compute network ID from your team's Settings > Networking (requires an Enterprise plan) [optional]
-    --credentials <PROVIDER,...>                       Comma-separated Vercel managed credentials to inject into the sandbox network policy. [optional]
+    --credentials <PROVIDER,...>                       Comma-separated Vercel managed credentials to inject into the sandbox network policy. npm lets the sandbox install your team's private packages. github (experimental) lets it use Git and the GitHub API on the repository named by --credentials-github-repository, which is cloned into the sandbox. [optional]
+    --credentials-github-repository <REPOSITORY>       With --credentials=github: the GitHub repository, as OWNER/REPOSITORY, to clone into the sandbox and give it Git and GitHub API access to, with Vercel managed credentials and no GitHub token inside the sandbox. Without --credentials-github-actions, the sandbox may: github:issues:read, github:issues:comment, github:pull-request:create, git:write. (experimental) [optional]
+    --credentials-github-actions <ACTION,...>          With --credentials=github: comma-separated actions the sandbox may perform on the repository. They replace the default actions, including Git access. A GitHub API action can be written without github:, so issues:read means github:issues:read. Supported: git:read, git:write, git:write-workflows, git:force-push, github:pull-request:create, github:pull-request:get, github:pull-request:update, github:pull-request:comment, github:issues:read, github:issues:create, github:issues:update, github:issues:comment, github:labels:read, github:labels:write, github:ci-status:read, github:repository:read, github:repository-permissions:read. (experimental) [optional]
+    --credentials-github-act-as <USER>                 With --credentials=github: the GitHub username or numeric user ID the sandbox acts as, which also authors its commits. Defaults to the GitHub account connected to your Vercel account. (experimental) [optional]
+    --credentials-file <FILE>                          Read the whole credentials request from a JSON file (use - for stdin). Use it for requests the other options cannot express, such as several repositories. Nothing is cloned into the sandbox. Cannot be combined with the other credentials options. (experimental)
+    The file holds the SDK's credentials option as JSON. Keys marked ? are optional; unknown keys are rejected.
+      credentials = { "npm"?: true, "github"?: [grant, ...] }
+      grant       = { "repositories": ["<OWNER/REPOSITORY>", ...], "actions": ["<action>", ...],
+                      "actAs"?: "<GitHub username>" | "<numeric GitHub user ID>" }
+    Each grant gives its actions on its repositories. Actions use their full names, as listed for --credentials-github-actions.
+    Example: {"github":[{"repositories":["acme/web"],"actions":["git:write","github:pull-request:create"],"actAs":"octocat"}]} [optional]
     --snapshot-expiration <DURATION|none>              Default snapshot expiration. Use "none" or 0 for no expiration. Example: 7d, 30d [optional]
     --keep-last-snapshots <COUNT>                      Keep only the N most recent snapshots of this sandbox (1-10). [optional]
     --keep-last-snapshots-for <DURATION|none>          Expiration applied to kept snapshots. Use "none" or 0 for no expiration. Example: 7d, 30d [optional]
