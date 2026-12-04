@@ -11,6 +11,6 @@
     "ms": "^2.1.3"
   },
   "devDependencies": {
-    "@types/node": "^20"
+    "@types/node": "^26"
   }
 }

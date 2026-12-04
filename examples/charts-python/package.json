@@ -12,6 +12,6 @@
     "ai": "7.0.164"
   },
   "devDependencies": {
-    "@types/node": "^20"
+    "@types/node": "^26"
   }
 }
