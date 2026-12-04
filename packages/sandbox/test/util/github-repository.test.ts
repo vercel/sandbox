@@ -6,7 +6,9 @@ import {
   mkdirSync,
   mkdtempSync,
   realpathSync,
+  renameSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -422,6 +424,86 @@ describe("inferGithubRepository", () => {
       await expect(inferGithubRepository(directory)).resolves.toEqual(
         MAY_CHANGE_REMOTES,
       );
+    });
+  });
+
+  describe("symbolic links that a checkout supplies", () => {
+    // Looking through a link contacts whatever it points to. On Windows that
+    // can be a share on another host, so a link in the checkout is never
+    // followed. These links point at ordinary local files, which shows that
+    // the link itself is what stops the lookup.
+    const LINKED = {
+      reason: "its Git directory is reached through a symbolic link",
+    };
+
+    test("does not follow a .git that is a link", async () => {
+      const real = repository([["origin", "git@github.com:acme/web.git"]]);
+      const directory = mkdtempSync(join(tmpdir(), "linked-git-"));
+      directories.push(directory);
+      symlinkSync(join(real, ".git"), join(directory, ".git"));
+      await expect(inferGithubRepository(directory)).resolves.toEqual(LINKED);
+    });
+
+    test("does not read a config that is a link", async () => {
+      const directory = repository([["origin", "git@github.com:acme/web.git"]]);
+      const config = join(directory, ".git", "config");
+      renameSync(config, join(directory, ".git", "config.real"));
+      symlinkSync(join(directory, ".git", "config.real"), config);
+      await expect(inferGithubRepository(directory)).resolves.toEqual(LINKED);
+    });
+
+    test("does not follow a .git file that points through a link", async () => {
+      const real = repository([["origin", "git@github.com:acme/web.git"]]);
+      const directory = mkdtempSync(join(tmpdir(), "linked-gitdir-"));
+      directories.push(directory);
+      symlinkSync(real, join(directory, "elsewhere"));
+      writeFileSync(join(directory, ".git"), "gitdir: elsewhere/.git\n");
+      await expect(inferGithubRepository(directory)).resolves.toEqual(LINKED);
+    });
+
+    test.each([
+      [
+        "is a link",
+        "../.gitconfig",
+        (directory: string) => {
+          writeFileSync(
+            join(directory, "harmless"),
+            "[feature]\n\tmanyFiles = true\n",
+          );
+          symlinkSync(
+            join(directory, "harmless"),
+            join(directory, ".gitconfig"),
+          );
+        },
+      ],
+      [
+        "is reached through a linked directory",
+        "../linked/harmless",
+        (directory: string) => {
+          mkdirSync(join(directory, "real"));
+          writeFileSync(
+            join(directory, "real", "harmless"),
+            "[feature]\n\tmanyFiles = true\n",
+          );
+          symlinkSync(join(directory, "real"), join(directory, "linked"));
+        },
+      ],
+    ])("does not read an included file that %s", async (_, path, setUp) => {
+      const directory = repository([]);
+      writeFileSync(
+        join(directory, ".git", "config"),
+        [
+          '[remote "origin"]',
+          "\turl = git@github.com:acme/web.git",
+          "[include]",
+          `\tpath = ${path}`,
+          "",
+        ].join("\n"),
+      );
+      setUp(directory);
+      await expect(inferGithubRepository(directory)).resolves.toEqual({
+        reason: "its Git config includes a file that may change its remotes",
+      });
     });
   });
 
