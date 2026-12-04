@@ -5,6 +5,13 @@ import retry from "async-retry";
 export interface RequestOptions {
   onRetry?(error: any, options: RequestOptions): void;
   retry?: Partial<RetryOptions>;
+  /**
+   * Retry only 429 responses. The server refuses a rate limited request
+   * before it acts on it, whereas a request that ends in a network error or a
+   * 5xx response may already have taken effect. Set this for a request that
+   * must not take effect twice.
+   */
+  rateLimitsOnly?: boolean;
 }
 
 /**
@@ -74,7 +81,11 @@ export function withRetry<T extends RequestInit>(
            * If the response is a a retryable error, we throw in
            * order to retry.
            */
-          if (response.status >= 500 && response.status < 600) {
+          if (
+            !opts.rateLimitsOnly &&
+            response.status >= 500 &&
+            response.status < 600
+          ) {
             throw new APIError(response);
           }
 
@@ -94,6 +105,10 @@ export function withRetry<T extends RequestInit>(
            */
           if (opts.signal?.aborted) {
             return bail(opts.signal.reason || new Error("Request aborted"));
+          }
+
+          if (opts.rateLimitsOnly && !(error instanceof APIError)) {
+            return bail(error as Error);
           }
 
           throw error;

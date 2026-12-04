@@ -79,6 +79,46 @@ describe("withRetry", () => {
     await expect(responsePromise).rejects.toMatchObject({ name: "AbortError" });
     expect(rawFetch).toHaveBeenCalledTimes(1);
   });
+
+  describe("for a request that must not be repeated", () => {
+    it("returns a server error after one request", async () => {
+      const rawFetch = vi.fn(async () => new Response(null, { status: 500 }));
+
+      const response = await withRetry(rawFetch)("https://example.com", {
+        rateLimitsOnly: true,
+      });
+
+      expect(response.status).toBe(500);
+      expect(rawFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it("throws a network error after one request", async () => {
+      const rawFetch = vi.fn(async (): Promise<Response> => {
+        throw new TypeError("fetch failed");
+      });
+
+      await expect(
+        withRetry(rawFetch)("https://example.com", { rateLimitsOnly: true }),
+      ).rejects.toThrow("fetch failed");
+      expect(rawFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it("still retries a rate limited request", async () => {
+      vi.useFakeTimers();
+      const rawFetch = vi
+        .fn<() => Promise<Response>>()
+        .mockResolvedValueOnce(new Response(null, { status: 429 }))
+        .mockResolvedValueOnce(new Response(null, { status: 200 }));
+
+      const responsePromise = withRetry(rawFetch)("https://example.com", {
+        rateLimitsOnly: true,
+      });
+      await vi.runAllTimersAsync();
+
+      await expect(responsePromise).resolves.toMatchObject({ status: 200 });
+      expect(rawFetch).toHaveBeenCalledTimes(2);
+    });
+  });
 });
 
 function expectRetryTimes(requestTimes: number[], retryAfter = 0) {
