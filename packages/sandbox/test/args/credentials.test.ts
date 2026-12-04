@@ -144,6 +144,39 @@ describe("readCredentialsFile", () => {
     });
   });
 
+  test("accepts a username without @, and sends it with one", async () => {
+    await expect(
+      readCredentialsFile(
+        "credentials.json",
+        reader(
+          JSON.stringify({
+            github: [
+              {
+                repositories: ["acme/web"],
+                actions: ["git:read"],
+                actAs: "octocat",
+              },
+              {
+                repositories: ["acme/api"],
+                actions: ["git:read"],
+                actAs: "583231",
+              },
+            ],
+          }),
+        ),
+      ),
+    ).resolves.toEqual({
+      github: [
+        {
+          repositories: ["acme/web"],
+          actions: ["git:read"],
+          actAs: "@octocat",
+        },
+        { repositories: ["acme/api"], actions: ["git:read"], actAs: "583231" },
+      ],
+    });
+  });
+
   test("accepts an empty github list, which grants no repository access", async () => {
     await expect(
       readCredentialsFile("credentials.json", reader('{"github":[]}')),
@@ -159,7 +192,7 @@ describe("readCredentialsFile", () => {
         {
           repositories: ["not-a-repository"],
           actions: ["issues:read"],
-          actAs: "octocat",
+          actAs: "octo cat",
           token: "ghp_secret",
           "two words": true,
         },
@@ -183,7 +216,7 @@ describe("readCredentialsFile", () => {
         "  github[0]: an unknown key whose name is not shown",
         "  github[0].repositories[0]: must be OWNER/REPOSITORY",
         "  github[0].actions[0]: unsupported action",
-        "  github[0].actAs: must be a numeric GitHub user ID or an @-prefixed username",
+        "  github[0].actAs: must be a GitHub username or a numeric user ID",
         "  github[1].repositories: must not be empty",
         "  github[1].actions: must not be empty",
         SHAPE_HINT,

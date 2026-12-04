@@ -69,8 +69,8 @@ describe("create command", () => {
       "../../src/args/credentials.ts"
     );
 
-    await expect(credentialProviderListType.from("npm,github")).rejects.toThrow(
-      "Unsupported credentials: github. Supported: npm.",
+    await expect(credentialProviderListType.from("npm,gitlab")).rejects.toThrow(
+      "Unsupported credentials: gitlab. Supported: npm, github.",
     );
   });
 
@@ -106,7 +106,7 @@ describe("create command", () => {
   test("requests GitHub credentials and clones the repository", async () => {
     const { create } = await import("../../src/commands/create.ts");
     await cmd.run(create, [
-      "--credentials=npm",
+      "--credentials=npm,github",
       "--credentials-github-repository=acme/web",
       "--credentials-github-actions=git:write,pull-request:create",
       "--credentials-github-act-as=octocat",
@@ -161,6 +161,7 @@ describe("create command", () => {
 
     const error = await cmd
       .run(create, [
+        "--credentials=github",
         "--credentials-github-repository=https://ghp_secret@github.com/acme/web",
         "--scope=team",
         "--project=proj",
@@ -184,6 +185,7 @@ describe("create command", () => {
     await expect(
       cmd.run(create, [
         "--snapshot=snap_123",
+        "--credentials=github",
         "--credentials-github-repository=acme/web",
         "--scope=team",
         "--project=proj",
