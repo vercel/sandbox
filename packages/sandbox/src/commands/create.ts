@@ -24,9 +24,6 @@ import { region, failoverRegions } from "../args/region";
 import { networkId } from "../args/network-id";
 import { credentialsArgs } from "../args/credentials";
 import { buildCredentials } from "../util/credentials";
-import { confirmCredentials } from "../util/credentials-consent";
-import { isInteractive } from "../util/interaction";
-import { hasProjectBounds } from "../util/project-bounds";
 import { fail } from "../util/fail";
 import { defaultShell } from "../interactive-shell/default-shell";
 import { agentNames, agents } from "./agents";
@@ -86,12 +83,6 @@ export const args = {
   failoverRegions,
   networkId,
   ...credentialsArgs,
-  yes: cmd.flag({
-    long: "yes",
-    short: "y",
-    description:
-      "Create the sandbox without asking to confirm a request for GitHub credentials.",
-  }),
   ...snapshotRetentionArgs,
   ...networkPolicyArgs,
   scope,
@@ -128,8 +119,13 @@ export const create = cmd.command({
     },
     {
       description:
-        "Create a sandbox that clones a GitHub repository and can open pull requests on it",
-      command: `sandbox create --credentials=github --credentials-github-repository=acme/web`,
+        "Create a sandbox that clones the GitHub repository of the current directory and can open pull requests on it",
+      command: `sandbox create --credentials=github`,
+    },
+    {
+      description:
+        "Create a sandbox with access to a GitHub repository and actions that you choose",
+      command: `sandbox create --credentials=github --credentials-github-repository=acme/web --credentials-github-actions=git:read,issues:read`,
     },
   ],
   async handler(input) {
@@ -152,7 +148,6 @@ export const create = cmd.command({
       region,
       failoverRegions,
       networkId,
-      yes,
       snapshotExpiration,
       keepLastSnapshots,
       keepLastSnapshotsFor,
@@ -179,25 +174,13 @@ export const create = cmd.command({
     if (architecture !== undefined && snapshot !== undefined) {
       throw new Error("--architecture cannot be used with --snapshot.");
     }
-    const { credentials, source } = buildCredentials(input);
+    const { credentials, source } = await buildCredentials(input);
     if (snapshot !== undefined && source !== undefined) {
       fail(
         "Cannot combine --snapshot with --credentials-github-repository.",
         "A sandbox starts from a snapshot or from a cloned repository, not both. Remove one of the two options.",
       );
     }
-    await confirmCredentials({
-      credentials,
-      scope,
-      yes,
-      interactive: await isInteractive(),
-      hasProjectBounds: () =>
-        hasProjectBounds({
-          token: scope.token,
-          team: scope.team,
-          project: scope.project,
-        }),
-    });
 
     // Look up the latest published CLI version while the creation request is
     // in flight, so stale installs learn they're behind at no latency cost.
