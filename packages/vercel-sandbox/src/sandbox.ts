@@ -220,19 +220,24 @@ export interface SandboxCredentials {
 export type SandboxMountMode = "read-write" | "snapshot";
 export type SandboxMounts = Record<
   string,
-  Drive | { drive: string; mode: SandboxMountMode }
+  | Drive
+  | { drive: string; mode: "read-write"; snapshot?: never }
+  | { drive: string; mode: "snapshot"; snapshot?: string }
 >;
 
 function toAPIMounts(mounts?: SandboxMounts): SandboxMetaData["mounts"] {
   if (mounts === undefined) return undefined;
   return Object.fromEntries(
-    Object.entries(mounts).map(([path, mount]) => [
-      path,
-      {
-        drive: "mode" in mount ? mount.drive : mount.name,
-        mode: "mode" in mount ? mount.mode : "read-write",
-      },
-    ]),
+    Object.entries(mounts).map(([path, mount]) => {
+      if (!("mode" in mount)) {
+        return [path, { drive: mount.name, mode: "read-write" as const }];
+      }
+      const { drive, mode, snapshot } = mount;
+      if (snapshot !== undefined) {
+        return [path, { drive, mode, snapshot }];
+      }
+      return [path, { drive, mode }];
+    }),
   );
 }
 
