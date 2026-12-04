@@ -49,13 +49,12 @@ export const credentials = cmd.option({
   long: "credentials",
   type: cmd.optional(credentialProviderListType),
   description:
-    "Comma-separated Vercel managed credentials to inject into the sandbox network policy. npm lets the sandbox install your team's private packages. github (experimental) lets it use Git and the GitHub API on the repository named by --credentials-github-repository, which is cloned into the sandbox.",
+    "Comma-separated Vercel managed credentials to inject into the sandbox network policy. npm lets the sandbox install your team's private packages. github (experimental) lets it use Git and the GitHub API on the repository of the current directory, which is cloned into the sandbox; the --credentials-github-* options change the repository, the actions, or the account.",
 });
 
 /**
- * The actions --credentials-github-repository requests when
- * --credentials-github-actions is absent: enough to read an issue and open a
- * pull request for it.
+ * The actions a GitHub request gets when --credentials-github-actions is
+ * absent: enough to read an issue and open a pull request for it.
  */
 export const DEFAULT_GITHUB_ACTIONS: readonly SandboxGitHubCredentialAction[] =
   [
@@ -70,7 +69,7 @@ const GITHUB_REPOSITORY = new RegExp(`^${GITHUB_OWNER}/[A-Za-z0-9._-]{1,100}$`);
 const GITHUB_USER_ID = /^[1-9][0-9]{0,15}$/;
 const GITHUB_USERNAME = /^[A-Za-z0-9](?:[A-Za-z0-9_-]{0,37}[A-Za-z0-9])?$/;
 
-function isGithubRepository(value: string): boolean {
+export function isGithubRepository(value: string): boolean {
   return (
     GITHUB_REPOSITORY.test(value) && ![".", ".."].includes(value.split("/")[1])
   );
@@ -156,7 +155,7 @@ export const githubActorType = cmd.extendType(cmd.string, {
 export const credentialsGithubRepository = cmd.option({
   long: "credentials-github-repository",
   type: cmd.optional({ ...cmd.string, displayName: "REPOSITORY" }),
-  description: `With --credentials=github: the GitHub repository, as OWNER/REPOSITORY, to clone into the sandbox and give it Git and GitHub API access to, with Vercel managed credentials and no GitHub token inside the sandbox. Without --credentials-github-actions, the sandbox may: ${DEFAULT_GITHUB_ACTIONS.join(", ")}. (experimental)`,
+  description: `With --credentials=github: the GitHub repository, as OWNER/REPOSITORY, to clone into the sandbox and give it Git and GitHub API access to, with Vercel managed credentials and no GitHub token inside the sandbox. Defaults to the repository of the current directory. Without --credentials-github-actions, the sandbox may: ${DEFAULT_GITHUB_ACTIONS.join(", ")}. (experimental)`,
 });
 
 export const credentialsGithubActions = cmd.option({
