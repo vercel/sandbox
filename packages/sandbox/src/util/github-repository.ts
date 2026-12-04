@@ -1,6 +1,6 @@
-import { readFile, stat } from "node:fs/promises";
+import { lstat, readFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { isGithubRepository } from "../args/credentials";
 
 /**
@@ -36,14 +36,14 @@ const MAX_CONFIG_BYTES = 1024 * 1024;
 
 /**
  * Reads a small regular file. The path can come from a checkout that nobody
- * has reviewed, so it can name a directory, a device that never ends, or a
- * file too large to hold in memory. None of those is read.
+ * has reviewed, so it can name a directory, a symbolic link, a device that
+ * never ends, or a file too large to hold in memory. None of those is read.
  */
 async function readSmallFile(
   path: string,
 ): Promise<{ text: string } | { text?: undefined; missing: boolean }> {
   try {
-    const stats = await stat(path);
+    const stats = await lstat(path);
     if (!stats.isFile() || stats.size > MAX_CONFIG_BYTES) {
       return { missing: false };
     }
@@ -64,26 +64,73 @@ function isNetworkPath(path: string): boolean {
   return /^[\\/]{2}/.test(path);
 }
 
+/**
+ * Whether reaching the path would follow a symbolic link that the checkout
+ * supplies. Looking through a link contacts what it points to, which on
+ * Windows can be a share on another host, so each part of the path is looked
+ * at without being followed. Every part below `root`, the directory that
+ * holds `.git`, comes from the checkout. Outside `root` only the last part
+ * can, because the rest is the user's own file system.
+ */
+async function reachedThroughLink(
+  path: string,
+  root: string,
+): Promise<boolean> {
+  const below = relative(root, path);
+  const outside =
+    below === "" ||
+    below === ".." ||
+    below.startsWith(`..${sep}`) ||
+    isAbsolute(below);
+  let current = outside ? path : root;
+  for (const part of outside ? [""] : below.split(sep)) {
+    current = join(current, part);
+    try {
+      if ((await lstat(current)).isSymbolicLink()) {
+        return true;
+      }
+    } catch {
+      // Nothing is there, so there is nothing to follow.
+      return false;
+    }
+  }
+  return false;
+}
+
 const NOT_A_REPOSITORY = { reason: "it is not inside a Git repository" };
 const ON_A_NETWORK_PATH = { reason: "its Git directory is on a network path" };
+const THROUGH_A_LINK = {
+  reason: "its Git directory is reached through a symbolic link",
+};
 
 /**
  * Finds the Git config file of the repository that contains the directory. In
  * a linked worktree or a submodule, `.git` is a file that points at the real
  * Git directory, and a worktree shares the config of its main repository.
+ * `root` is the directory that holds `.git`.
  */
 async function findGitConfig(
   directory: string,
-): Promise<{ path: string } | { path?: undefined; reason: string }> {
+): Promise<
+  { path: string; root: string } | { path?: undefined; reason: string }
+> {
   let current = resolve(directory);
   for (;;) {
     const dotGit = join(current, ".git");
-    const kind = await stat(dotGit).then(
-      (stats) => (stats.isDirectory() ? "directory" : "file"),
+    const kind = await lstat(dotGit).then(
+      (stats) =>
+        stats.isSymbolicLink()
+          ? "link"
+          : stats.isDirectory()
+            ? "directory"
+            : "file",
       () => undefined,
     );
+    if (kind === "link") {
+      return THROUGH_A_LINK;
+    }
     if (kind === "directory") {
-      return { path: join(dotGit, "config") };
+      return { path: join(dotGit, "config"), root: current };
     }
     if (kind === "file") {
       const pointer = /^gitdir: (.+)$/m.exec(
@@ -97,18 +144,22 @@ async function findGitConfig(
         return ON_A_NETWORK_PATH;
       }
       const gitDirectory = resolve(current, target);
+      if (await reachedThroughLink(gitDirectory, current)) {
+        return THROUGH_A_LINK;
+      }
       const common = (
         await readSmallFile(join(gitDirectory, "commondir"))
       ).text?.trim();
       if (common && isNetworkPath(common)) {
         return ON_A_NETWORK_PATH;
       }
-      return {
-        path: join(
-          common ? resolve(gitDirectory, common) : gitDirectory,
-          "config",
-        ),
-      };
+      const configDirectory = common
+        ? resolve(gitDirectory, common)
+        : gitDirectory;
+      if (await reachedThroughLink(configDirectory, current)) {
+        return THROUGH_A_LINK;
+      }
+      return { path: join(configDirectory, "config"), root: current };
     }
     const parent = dirname(current);
     if (parent === current) {
@@ -272,6 +323,7 @@ function includedFile(
 async function includesMayChangeRemotes(
   config: ConfigLine[],
   configDirectory: string,
+  root: string,
 ): Promise<boolean> {
   for (const { section, key, value } of config) {
     if (
@@ -282,7 +334,7 @@ async function includesMayChangeRemotes(
       continue;
     }
     const file = includedFile(value, configDirectory);
-    if (file === undefined) {
+    if (file === undefined || (await reachedThroughLink(file, root))) {
       return true;
     }
     const included = await readSmallFile(file);
@@ -325,6 +377,9 @@ export async function inferGithubRepository(
     return found;
   }
   const configPath = found.path;
+  if (await reachedThroughLink(configPath, found.root)) {
+    return THROUGH_A_LINK;
+  }
   const text = (await readSmallFile(configPath)).text;
   if (text === undefined) {
     return NOT_A_REPOSITORY;
@@ -333,7 +388,7 @@ export async function inferGithubRepository(
   if (!config) {
     return { reason: "its Git config is not valid" };
   }
-  if (await includesMayChangeRemotes(config, dirname(configPath))) {
+  if (await includesMayChangeRemotes(config, dirname(configPath), found.root)) {
     return {
       reason: "its Git config includes a file that may change its remotes",
     };
