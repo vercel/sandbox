@@ -175,6 +175,14 @@ function configValue(raw: string): string | undefined {
  * opens a section but is not a header, or a value that cannot be read on its
  * own line, means the file is not a config that this can account for, so it
  * lists nothing.
+ *
+ * This is written here because no library fits. The JavaScript readers
+ * (`ini`, `parse-git-config`, `gitconfiglocal`, `isomorphic-git`) differ from
+ * Git on some files: the `ini`-based ones keep only the last of a repeated
+ * key such as `include.path`, and none reads a value that continues on the
+ * next line. `es-git` reads every file as Git does, but it is a native
+ * binary, and it opens included files itself, before this can check that
+ * they are safe to open.
  */
 function parseGitConfig(text: string): ConfigLine[] | undefined {
   const lines: ConfigLine[] = [];

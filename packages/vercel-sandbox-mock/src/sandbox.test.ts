@@ -70,6 +70,20 @@ describe("Sandbox (real SDK over mock fetch)", () => {
     await sandbox.delete();
   });
 
+  test("creates a named drive snapshot and mounts it", async () => {
+    const drive = await Drive.getOrCreate({ name: uniq() });
+    const snapshot = await drive.snapshot({ name: "backup" });
+    const sandbox = await Sandbox.create({
+      name: uniq(),
+      mounts: { "/mnt/data": snapshot },
+    });
+
+    expect(sandbox.mounts).toEqual({
+      "/mnt/data": { drive: drive.name, mode: "snapshot", snapshot: "backup" },
+    });
+    await sandbox.delete();
+  });
+
   test("create rejects failover regions that include the requested region", async () => {
     await expect(
       Sandbox.create({

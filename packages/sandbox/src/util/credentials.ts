@@ -25,9 +25,9 @@ export interface CredentialsRequest {
  * Turns the credentials options into the creation request fields they stand
  * for. A request for nothing leaves every field absent.
  *
- * `github` in --credentials asks for the defaults, and the
- * --credentials-github-* options ask for stated values, so giving both is an
- * error rather than a merge.
+ * `github` in --credentials asks for GitHub access to the repository of the
+ * current directory, and each --credentials-github-* option replaces one part
+ * of that request. Without `github`, those options have nothing to change.
  */
 export async function buildCredentials(
   args: CredentialsArgs,
@@ -57,23 +57,16 @@ export async function buildCredentials(
     return { credentials: credentialsFile };
   }
 
-  const managed: SandboxCredentials = {
-    ...(providers?.includes("npm") && { npm: true }),
-    ...(providers?.includes("ai-gateway") && { aiGateway: true }),
-  };
-  const managedProviders = (providers ?? []).filter(
-    (provider) => provider !== "github",
-  );
-  const githubDefaults = providers?.includes("github") ?? false;
+  const npm = providers?.includes("npm") ? { npm: true as const } : undefined;
 
-  if (githubDefaults && githubOptions.length > 0) {
-    fail(
-      `Cannot combine --credentials=github with ${githubOptions.join(", ")}.`,
-      "github in --credentials requests the default GitHub access. To choose the repository, actions, or account yourself, remove github from --credentials and keep the --credentials-github-* options.",
-    );
-  }
-  if (!githubDefaults && githubOptions.length === 0) {
-    return Object.keys(managed).length > 0 ? { credentials: managed } : {};
+  if (!providers?.includes("github")) {
+    if (githubOptions.length > 0) {
+      fail(
+        `${githubOptions[0]} needs github in --credentials.`,
+        "Add --credentials=github. The --credentials-github-* options change what it requests.",
+      );
+    }
+    return npm ? { credentials: npm } : {};
   }
 
   if (credentialsGithubRepository !== undefined) {
@@ -85,7 +78,7 @@ export async function buildCredentials(
     if (inferred.repository === undefined) {
       fail(
         `Cannot find a GitHub repository in the current directory: ${inferred.reason}.`,
-        `${githubDefaults ? "Replace github in --credentials with" : "Add"} --credentials-github-repository OWNER/REPOSITORY.`,
+        "Add --credentials-github-repository OWNER/REPOSITORY.",
       );
     }
     repository = inferred.repository;
@@ -97,14 +90,12 @@ export async function buildCredentials(
   };
 
   return {
-    credentials: { ...managed, github: [grant] },
+    credentials: { ...npm, github: [grant] },
     source: { type: "git", url: `https://github.com/${repository}.git` },
     ...((credentialsGithubRepository === undefined ||
       actions === undefined) && {
       explicitOptions: [
-        ...(managedProviders.length > 0
-          ? [`--credentials=${managedProviders.join(",")}`]
-          : []),
+        `--credentials=${providers.join(",")}`,
         `--credentials-github-repository=${repository}`,
         `--credentials-github-actions=${grant.actions.join(",")}`,
         ...(actAs !== undefined
