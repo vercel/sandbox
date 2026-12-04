@@ -4,7 +4,6 @@ import dotenv from "dotenv-flow";
 import { steerShCommand } from "./util/steer-sh";
 import { vercelFormatter } from "cmd-ts/batteries/vercel-formatter";
 import { telemetry } from "./telemetry";
-import { exitCodeOf } from "./error";
 
 // Called by bin/sandbox.mjs. tsdown can make lazy-loaded command chunks import
 // this entry, so it must not run anything on import (test/bundle.test.ts).
@@ -23,11 +22,10 @@ export async function main() {
     telemetry.trackExitCode(0);
     await telemetry.flush();
   } catch (e) {
-    const exitCode = exitCodeOf(e);
-    telemetry.trackExitCode(exitCode);
+    telemetry.trackExitCode(1);
     await telemetry.flush();
     const { printTopLevelError } = await import("./util/format-error");
     await printTopLevelError(e);
-    process.exit(exitCode);
+    process.exit(1);
   }
 }

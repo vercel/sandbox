@@ -14,11 +14,6 @@ export interface CredentialsRequest {
   credentials?: SandboxCredentials;
   /** The repository to clone, when the options name a single repository. */
   source?: { type: "git"; url: string };
-  /**
-   * The credentials options that state this request in full, present when
-   * the repository or the actions were filled in for the caller.
-   */
-  explicitOptions?: string[];
 }
 
 /**
@@ -92,39 +87,7 @@ export async function buildCredentials(
   return {
     credentials: { ...npm, github: [grant] },
     source: { type: "git", url: `https://github.com/${repository}.git` },
-    ...((credentialsGithubRepository === undefined ||
-      actions === undefined) && {
-      explicitOptions: [
-        `--credentials=${providers.join(",")}`,
-        `--credentials-github-repository=${repository}`,
-        `--credentials-github-actions=${grant.actions.join(",")}`,
-        ...(actAs !== undefined
-          ? [`--credentials-github-act-as=${actAs}`]
-          : []),
-      ],
-    }),
   };
-}
-
-/**
- * Renders the command that states a credentials request in full, for a person
- * to edit and run. The team and project can come from a checkout's
- * `.vercel/project.json`, and no quoting is safe in every shell, so the
- * command exists only when every argument is plain text that no shell reads
- * as syntax.
- */
-export function renderEditCommand(
-  scope: { team: string; project: string },
-  explicitOptions: readonly string[],
-): string | undefined {
-  const args = [
-    `--scope=${scope.team}`,
-    `--project=${scope.project}`,
-    ...explicitOptions,
-  ];
-  return args.every((arg) => /^--[a-z-]+=[A-Za-z0-9_@+:,./-]+$/.test(arg))
-    ? ["sandbox", "create", ...args].join(" ")
-    : undefined;
 }
 
 /**
