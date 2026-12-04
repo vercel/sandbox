@@ -170,7 +170,7 @@ export const credentialsGithubActAs = cmd.option({
  * reads a file that uses every field listed here.
  */
 export const CREDENTIALS_FILE_SCHEMA = `The file holds the SDK's credentials option as JSON. Keys marked ? are optional; unknown keys are rejected.
-      credentials = { "npm"?: true, "aiGateway"?: true, "github"?: [grant, ...] }
+      credentials = { "npm"?: true, "github"?: [grant, ...] }
       grant       = { "repositories": ["<OWNER/REPOSITORY>", ...], "actions": ["<action>", ...],
                       "actAs"?: "<numeric GitHub user ID>" | "@<username>" }
     Each grant gives its actions on its repositories. Actions use their full names, as listed for --credentials-github-actions.
@@ -251,14 +251,11 @@ function credentialsIssues(json: unknown): string[] {
     return ["must be an object"];
   }
   if (Object.keys(json).length === 0) {
-    return ["must request at least one of npm, aiGateway, or github"];
+    return ["must request at least one of npm or github"];
   }
   return [
-    ...unknownKeyIssues(json, ["npm", "aiGateway", "github"], ""),
+    ...unknownKeyIssues(json, ["npm", "github"], ""),
     ...("npm" in json && json.npm !== true ? ["npm: must be true"] : []),
-    ...("aiGateway" in json && json.aiGateway !== true
-      ? ["aiGateway: must be true"]
-      : []),
     ...(!("github" in json)
       ? []
       : !Array.isArray(json.github)
