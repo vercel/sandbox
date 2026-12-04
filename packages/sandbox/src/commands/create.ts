@@ -186,9 +186,12 @@ export const create = cmd.command({
     const resources = vcpus ? { vcpus } : undefined;
     const tagsObj = Object.keys(tags).length > 0 ? tags : undefined;
     const mountsObj = Object.keys(mounts).length > 0 ? mounts : undefined;
-    const credentialsObj = credentials?.includes("npm")
-      ? { npm: true as const }
-      : undefined;
+    const credentialsObj = credentials && {
+      npm: credentials.includes("npm") ? (true as const) : undefined,
+      aiGateway: credentials.includes("ai-gateway")
+        ? (true as const)
+        : undefined,
+    };
     const spinner = silent ? undefined : ora("Creating sandbox...").start();
     const sandbox = snapshot
       ? await sandboxClient.create({
