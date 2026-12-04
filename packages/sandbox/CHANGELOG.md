@@ -1,5 +1,20 @@
 # sandbox
 
+## 5.2.0
+
+### Minor Changes
+
+- When the `sandbox` CLI finds no other credential, it uses `VERCEL_TOKEN`, with the team from `VERCEL_ORG_ID` (or `VERCEL_TEAM_ID`) and the project from `VERCEL_PROJECT_ID`, and in CI it exits with an error instead of starting a login. The SDK reads the same three variables where it can't prompt for a login. Setups that authenticate today behave as before. ([#522](https://github.com/vercel/sandbox/pull/522))
+
+- Add support for mounting long-lived, read-only named drives snapshots. ([#529](https://github.com/vercel/sandbox/pull/529))
+
+  Use `--mount <drive>:</path>:snapshot=<name>` to mount a named drive snapshot after creating it with `vercel drives snapshot <drive>`.
+
+### Patch Changes
+
+- Updated dependencies [[`39f1053ce21e2fad11d39fbfe1ed15ff5db7168c`](https://github.com/vercel/sandbox/commit/39f1053ce21e2fad11d39fbfe1ed15ff5db7168c), [`31b36ca0179c7d8387fdfb2a0e295c10d19643c8`](https://github.com/vercel/sandbox/commit/31b36ca0179c7d8387fdfb2a0e295c10d19643c8)]:
+  - @vercel/sandbox@5.2.0
+
 ## 5.1.0
 
 ### Minor Changes

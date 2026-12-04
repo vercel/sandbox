@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { DriveSnapshotMetadata } from "@vercel/sandbox";
 import { Executor, type RunArgs } from "./executor.js";
 import { handlersToCustomCommands } from "../handlers.js";
 import type { CommandHandler } from "../handlers.js";
@@ -123,6 +124,7 @@ export class MockServer {
   #sessions = new Map<string, SessionRecord>();
   #snapshots = new Map<string, SnapshotRecord>();
   #drives = new Map<string, DriveRecord>();
+  #driveSnapshots = new Map<string, DriveSnapshotMetadata>();
   #commands = new Map<string, CommandRecord>();
   #pending = new Map<string, PendingCommand>();
   /** FS persisted across stop→resume, keyed by sandbox name. */
@@ -151,6 +153,7 @@ export class MockServer {
     this.#sessions.clear();
     this.#snapshots.clear();
     this.#drives.clear();
+    this.#driveSnapshots.clear();
     for (const id of this.#pending.keys()) this.#killPending(id, 9);
     this.#commands.clear();
     this.#disks.clear();
@@ -220,8 +223,18 @@ export class MockServer {
       );
     }
 
+    if (parts[1] === "snapshots") {
+      return this.#driveSnapshotRoutes(
+        method,
+        identifier,
+        parts.slice(2),
+        url,
+        init,
+      );
+    }
+
     const projectId = url.searchParams.get("projectId");
-    if (method === "GET") {
+    if (method === "GET" && parts.length === 1) {
       const drive = this.#drives.get(identifier);
       if (!drive || drive.projectId !== projectId) {
         return apiError(404, "not_found", "Drive not found.");
@@ -229,38 +242,16 @@ export class MockServer {
       return json({ drive: drivePayload(drive) });
     }
 
-    if (parts[1] === "fork" && method === "POST") {
+    if (method === "POST" && parts.length === 2 && parts[1] === "fork") {
       const parentDrive = this.#drives.get(identifier);
       if (!parentDrive || parentDrive.projectId !== projectId) {
         return apiError(404, "not_found", "Drive not found.");
       }
 
-      const body = readJson<{ name: string }>(init);
-      if (this.#drives.has(body.name)) {
-        return apiError(
-          409,
-          "conflict",
-          `Drive "${body.name}" already exists.`,
-        );
-      }
-
-      const now = Date.now();
-      const drive: DriveRecord = {
-        id: newId("drive"),
-        name: body.name,
-        projectId: parentDrive.projectId,
-        region: parentDrive.region,
-        maxSizeBytes: parentDrive.maxSizeBytes,
-        parentDriveId: parentDrive.id,
-        rootDriveId: parentDrive.rootDriveId ?? parentDrive.id,
-        createdAt: now,
-        updatedAt: now,
-      };
-      this.#drives.set(drive.name, drive);
-      return json({ drive: drivePayload(drive) });
+      return this.#forkDrive(parentDrive, init);
     }
 
-    if (method === "POST") {
+    if (method === "POST" && parts.length === 1) {
       const existingDrive = this.#drives.get(identifier);
       if (existingDrive) return json({ drive: drivePayload(existingDrive) });
 
@@ -279,7 +270,7 @@ export class MockServer {
       return json({ drive: drivePayload(drive) });
     }
 
-    if (method === "DELETE") {
+    if (method === "DELETE" && parts.length === 1) {
       const drive = [...this.#drives.values()].find(
         (drive) => drive.id === identifier && drive.projectId === projectId,
       );
@@ -289,6 +280,108 @@ export class MockServer {
       return json({ drive: drivePayload(drive) });
     }
 
+    return apiError(404, "not_found", `No route for ${method} ${url.pathname}`);
+  }
+
+  #forkDrive(parentDrive: DriveRecord, init?: RequestInit): Response {
+    const { name } = readJson<{ name: string }>(init);
+    if (this.#drives.has(name)) {
+      return apiError(409, "conflict", `Drive "${name}" already exists.`);
+    }
+
+    const now = Date.now();
+    const drive: DriveRecord = {
+      id: newId("drive"),
+      name,
+      projectId: parentDrive.projectId,
+      region: parentDrive.region,
+      maxSizeBytes: parentDrive.maxSizeBytes,
+      parentDriveId: parentDrive.id,
+      rootDriveId: parentDrive.rootDriveId ?? parentDrive.id,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.#drives.set(drive.name, drive);
+    return json({ drive: drivePayload(drive) });
+  }
+
+  #driveSnapshotRoutes(
+    method: string,
+    driveIdentifier: string,
+    parts: string[],
+    url: URL,
+    init?: RequestInit,
+  ): Response {
+    const body =
+      method === "POST" && parts.length === 0
+        ? readJson<{ projectId?: string; name?: string }>(init)
+        : undefined;
+    const projectId = body?.projectId ?? url.searchParams.get("projectId");
+    const snapshotIdentifier = decodeURIComponent(parts[0] ?? "");
+
+    if (method === "DELETE" && parts.length === 1) {
+      const snapshot = this.#driveSnapshots.get(snapshotIdentifier);
+      if (
+        !snapshot ||
+        snapshot.driveId !== driveIdentifier ||
+        snapshot.projectId !== projectId
+      ) {
+        return apiError(404, "not_found", "Drive snapshot not found.");
+      }
+      this.#driveSnapshots.delete(snapshot.id);
+      return json({ snapshot });
+    }
+
+    const drive = this.#drives.get(driveIdentifier);
+    if (!drive || drive.projectId !== projectId) {
+      return apiError(404, "not_found", "Drive not found.");
+    }
+
+    const snapshots = [...this.#driveSnapshots.values()].filter(
+      (snapshot) => snapshot.driveId === drive.id,
+    );
+    if (body) {
+      const { name } = body;
+      if (typeof name !== "string" || !name.trim()) {
+        return apiError(400, "bad_request", "Drive snapshot name is required.");
+      }
+      if (snapshots.some((snapshot) => snapshot.name === name)) {
+        return apiError(
+          409,
+          "conflict",
+          `Drive snapshot "${name}" already exists.`,
+        );
+      }
+      const snapshot: DriveSnapshotMetadata = {
+        id: newId("drive_snap"),
+        name,
+        driveId: drive.id,
+        driveName: drive.name,
+        projectId: drive.projectId,
+        region: drive.region,
+        maxSizeBytes: drive.maxSizeBytes,
+        sizeBytes: 0,
+        createdAt: Date.now(),
+      };
+      this.#driveSnapshots.set(snapshot.id, snapshot);
+      return json({ snapshot }, 201);
+    }
+
+    if (method === "GET" && parts.length === 0) {
+      return json({
+        snapshots,
+        pagination: { count: snapshots.length, next: null },
+      });
+    }
+
+    const snapshot = snapshots.find(({ name }) => name === snapshotIdentifier);
+    if (!snapshot) {
+      return apiError(404, "not_found", "Drive snapshot not found.");
+    }
+    if (method === "GET" && parts.length === 1) return json({ snapshot });
+    if (method === "POST" && parts.length === 2 && parts[1] === "fork") {
+      return this.#forkDrive(drive, init);
+    }
     return apiError(404, "not_found", `No route for ${method} ${url.pathname}`);
   }
 

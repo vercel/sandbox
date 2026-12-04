@@ -65,12 +65,13 @@ describe("run command with a named sandbox that already exists", () => {
 
   test.each([
     [
-      "--credentials-github-repository",
-      ["--credentials-github-repository=acme/web"],
+      "--credentials=github",
+      ["--credentials=github", "--credentials-github-repository=acme/web"],
     ],
     [
       "--credentials-github-actions",
       [
+        "--credentials=github",
         "--credentials-github-repository=acme/web",
         "--credentials-github-actions=git:read",
       ],
@@ -78,6 +79,7 @@ describe("run command with a named sandbox that already exists", () => {
     [
       "--credentials-github-act-as",
       [
+        "--credentials=github",
         "--credentials-github-repository=acme/web",
         "--credentials-github-act-as=octocat",
       ],
