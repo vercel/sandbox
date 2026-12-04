@@ -665,14 +665,23 @@ Pass `allow` to decide which sandboxes may use the proxy. It replaces the own-pr
 need:
 
 ```typescript
-defineSandboxProxy(handler, {
-  allow: (sandbox) =>
-    sandbox.projectId === "prj_123" || sandbox.teamId === "team_123",
-});
+const handler = defineSandboxProxy(
+  async (request, meta) => {
+    console.log("Proxied from sandbox", meta.sandboxName);
+    return fetch(request);
+  },
+  {
+    allow: (sandbox) =>
+      sandbox.projectId === "prj_123" || sandbox.teamId === "team_123",
+  },
+);
 ```
 
-A proxy outside Vercel has no `VERCEL_PROJECT_ID` and rejects every sandbox until it has an `allow`. Sandbox names are
-unique within a project, not across projects, so a rule on `sandboxName` should also check `projectId`.
+The own-project rule and `allow` need `@vercel/sandbox` 5.0.0 or later. Earlier versions accept any sandbox.
+
+A proxy with no `VERCEL_PROJECT_ID`, such as one outside Vercel or in a project with system environment variables
+disabled, rejects every sandbox until it has an `allow`. Sandbox names are unique within a project, not across
+projects, so a rule on `sandboxName` should also check `projectId`.
 
 ### Updating Network Policy at Runtime
 
