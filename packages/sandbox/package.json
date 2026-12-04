@@ -48,7 +48,7 @@
     "@types/async-retry": "1.4.9",
     "@types/debug": "^4.1.12",
     "@types/ms": "^2.1.0",
-    "@types/node": "^22.15.12",
+    "@types/node": "^26.6.11",
     "@types/ws": "^8.18.1",
     "@vercel/cli-config": "0.2.4",
     "@vercel/detect-agent": "1.2.7",

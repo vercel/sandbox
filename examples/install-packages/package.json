@@ -10,6 +10,6 @@
     "@vercel/sandbox": "workspace:*"
   },
   "devDependencies": {
-    "@types/node": "^20"
+    "@types/node": "^26"
   }
 }
