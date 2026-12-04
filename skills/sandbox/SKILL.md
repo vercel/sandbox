@@ -959,6 +959,37 @@ const sandbox = await Sandbox.create({
 });
 ```
 
+With `@vercel/sandbox` 5.2.0 or later, the SDK reads `VERCEL_TOKEN`,
+`VERCEL_PROJECT_ID`, and `VERCEL_ORG_ID` (or `VERCEL_TEAM_ID`) itself, so
+`Sandbox.create()` needs no credential arguments. It does this only when no
+OIDC token is available and it can't prompt for a login: `CI` is `1` or
+`true`, `NODE_ENV` is `production`, or there is no interactive terminal. All
+three values must be set. If one is missing, the SDK throws
+`Could not get credentials from OIDC context.`
+
+### CLI Authentication
+
+The CLI uses the first token it finds: `--token`, `VERCEL_AUTH_TOKEN`,
+`VERCEL_OIDC_TOKEN`, the saved login, then `VERCEL_TOKEN` (`sandbox` 5.2.0 or
+later). With no token it starts a login. With `CI=1` or `CI=true` it exits
+with `No Vercel authentication token found.` instead, so set a token in CI:
+
+```bash
+export VERCEL_TOKEN=your_access_token
+export VERCEL_ORG_ID=team_xxx      # or VERCEL_TEAM_ID
+export VERCEL_PROJECT_ID=prj_xxx
+sandbox list
+```
+
+With `VERCEL_TOKEN`, the team and project each come from `--scope` and
+`--project`, then these variables, then the directory's linked project. The
+CLI does not fall back to a default project. If either value is missing, the
+command fails and names the variables to set.
+
+The CLI reads the team and project variables only with `VERCEL_TOKEN`. With
+`--token`, `VERCEL_AUTH_TOKEN`, or a saved login, the CLI ignores them and
+infers the team and project. Pass `--scope` and `--project` to use others.
+
 ## Error Handling
 
 ```typescript
@@ -1136,7 +1167,7 @@ again, resume it with `sandbox exec desktop -- true`, then run the
 # Install CLI
 pnpm i -g sandbox
 
-# Login / Logout
+# Login / Logout (in CI, set VERCEL_TOKEN instead: see CLI Authentication)
 sandbox login
 sandbox logout
 
