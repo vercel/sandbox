@@ -116,8 +116,9 @@ export const githubActionListType = cmd.extendType(cmd.string, {
     if (items.length === 0) {
       throw new Error("GitHub actions cannot be empty.");
     }
-    // Shorthand for the command line: an action with neither prefix is a
-    // GitHub API action, so issues:read means github:issues:read. A Git
+    // A user can write a GitHub API action with or without github:, so
+    // issues:read and github:issues:read are both accepted and both mean
+    // github:issues:read. The request always carries the full name. A Git
     // action is always written with git:.
     const named = items.map((item) =>
       item.startsWith("git:") || item.startsWith("github:")
