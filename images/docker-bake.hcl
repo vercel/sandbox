@@ -15,11 +15,11 @@ variable "PUSH_BY_DIGEST" {
 }
 
 variable "UBUNTU_IMAGE" {
-  default = "ubuntu:resolute-20261123@sha256:b07ec31cd46a4745587d36604848317f140c496021be57db04360ed4835804a8"
+  default = "ubuntu:resolute-20261123@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd"
 }
 
 variable "UBUNTU_SNAPSHOT" {
-  default = "20261202T060000Z"
+  default = "20261204T060000Z"
 }
 
 variable "ARCH_IMAGE" {
@@ -27,7 +27,7 @@ variable "ARCH_IMAGE" {
 }
 
 variable "AMAZONLINUX_IMAGE" {
-  default = "amazonlinux:2023.12.20261120.0@sha256:edd3297df7d444ab9a7896b763d5305d4bab57d2fb3943e831c1713b97d32d9d"
+  default = "amazonlinux:2023.12.20261127.0@sha256:3d8551cc614021b91b8079a8924cc32b8e95c556da686740db2ac38dec438987"
 }
 
 variable "BUN_IMAGE" {
@@ -67,7 +67,7 @@ variable "AL_PNPM_VERSION" {
 }
 
 variable "UV_VERSION" {
-  default = "0.13.9"
+  default = "0.13.12"
 }
 
 variable "PIP_VERSION" {
@@ -91,15 +91,15 @@ variable "AL_GIT_VERSION" {
 }
 
 variable "GH_VERSION" {
-  default = "2.106.0"
+  default = "2.106.1"
 }
 
 variable "CLAUDE_CODE_VERSION" {
-  default = "2.1.334"
+  default = "2.1.336"
 }
 
 variable "CODEX_VERSION" {
-  default = "0.173.0"
+  default = "0.174.0"
 }
 
 variable "OPENCODE_VERSION" {
@@ -107,7 +107,7 @@ variable "OPENCODE_VERSION" {
 }
 
 variable "PI_VERSION" {
-  default = "1.7.0"
+  default = "1.8.0"
 }
 
 variable "FX_VERSION" {
