@@ -13,7 +13,7 @@ export type DriveMount = {
 export type DriveMounts = NonNullable<Sandbox["mounts"]>;
 
 const mountFormat =
-  'Use "drive:/path[:snapshot|read-write]" or "drive:/path:snapshot:name".';
+  'Use "drive:/path[:snapshot|read-write]" or "drive:/path:snapshot=name".';
 
 export const driveName = cmd.extendType(cmd.string, {
   displayName: "name",
@@ -28,7 +28,7 @@ export const driveName = cmd.extendType(cmd.string, {
 });
 
 export const driveMount = cmd.extendType(cmd.string, {
-  displayName: "drive:path[:mode[:name]]",
+  displayName: "drive:path[:mode[=name]]",
   description: mountFormat,
   async from(input) {
     return parseDriveMount(input);
@@ -111,14 +111,9 @@ export const driveRegion = cmd.extendType(cmd.string, {
 });
 
 export function parseDriveMount(input: string): DriveMount {
-  const [drive, path, mode, snapshotName, ...rest] = input.split(":");
+  const [drive, path, mode, ...rest] = input.split(":");
 
-  if (
-    rest.length > 0 ||
-    !drive ||
-    path === undefined ||
-    (snapshotName !== undefined && mode !== "snapshot")
-  ) {
+  if (rest.length > 0 || !drive || path === undefined) {
     throw new Error(
       [
         `Invalid drive mount: ${input}.`,
@@ -127,8 +122,8 @@ export function parseDriveMount(input: string): DriveMount {
     );
   }
 
-  if (snapshotName !== undefined) {
-    const snapshot = snapshotName.trim();
+  if (mode?.startsWith("snapshot=")) {
+    const snapshot = mode.slice("snapshot=".length).trim();
     if (!snapshot) {
       throw new Error("Drive snapshot name cannot be empty.");
     }
@@ -157,7 +152,7 @@ export function formatMounts(mounts: Sandbox["mounts"]): string {
     .map(([path, mount]) => {
       const mode =
         mount.mode === "snapshot" && mount.snapshot !== undefined
-          ? `snapshot:${mount.snapshot}`
+          ? `snapshot=${mount.snapshot}`
           : mount.mode;
       return `${mount.drive}:${path}:${mode}`;
     })

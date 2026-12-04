@@ -41,7 +41,7 @@ describe("drive arguments", () => {
     });
   });
 
-  test.each(["cache:/data:snapshot:", "cache:/data:snapshot: "])(
+  test.each(["cache:/data:snapshot=", "cache:/data:snapshot= "])(
     "rejects a mount with an empty snapshot name: %s",
     (mount) => {
       expect(() => parseDriveMount(mount)).toThrow(
@@ -51,8 +51,8 @@ describe("drive arguments", () => {
   );
 
   test.each([
-    "cache:/data:read-write:backup",
-    "cache:/data:snapshot:backup:extra",
+    "cache:/data:snapshot:backup",
+    "cache:/data:snapshot=backup:extra",
   ])("rejects an invalid named mount: %s", (mount) => {
     expect(() => parseDriveMount(mount)).toThrow("Invalid drive mount:");
   });

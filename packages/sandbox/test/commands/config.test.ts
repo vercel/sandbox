@@ -86,7 +86,7 @@ describe("config command", () => {
       "mounts",
       "my-sandbox",
       "--mount=data:/mnt/data:snapshot",
-      "--mount=archive:/mnt/archive:snapshot:backup",
+      "--mount=archive:/mnt/archive:snapshot=backup",
       "--mount=cache:/mnt/cache",
       "--scope=team",
       "--project=proj",
@@ -242,7 +242,7 @@ describe("config command", () => {
     ]);
 
     expect(log.mock.calls.flat().join("\n")).toContain(
-      "archive:/mnt/archive:snapshot:backup",
+      "archive:/mnt/archive:snapshot=backup",
     );
   });
 
