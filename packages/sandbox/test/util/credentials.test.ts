@@ -61,25 +61,6 @@ describe("buildCredentials", () => {
     expect(inferRepository).not.toHaveBeenCalled();
   });
 
-  test("requests AI Gateway credentials for --credentials=ai-gateway", async () => {
-    await expect(
-      buildCredentials({ ...empty, credentials: ["ai-gateway"] }),
-    ).resolves.toEqual({ credentials: { aiGateway: true } });
-  });
-
-  test("--credentials=npm,ai-gateway,github keeps both in the command to edit", async () => {
-    const request = await buildCredentials(
-      { ...empty, credentials: ["npm", "ai-gateway", "github"] },
-      inLocalCheckout,
-    );
-    expect(request.credentials).toEqual({
-      npm: true,
-      aiGateway: true,
-      github: [{ repositories: ["acme/local"], actions: DEFAULT_ACTIONS }],
-    });
-    expect(request.explicitOptions?.[0]).toBe("--credentials=npm,ai-gateway");
-  });
-
   test("--credentials=github requests the default actions on the local repository and clones it", async () => {
     await expect(
       buildCredentials({ ...empty, credentials: ["github"] }, inLocalCheckout),
@@ -89,6 +70,7 @@ describe("buildCredentials", () => {
       },
       source: { type: "git", url: "https://github.com/acme/local.git" },
       explicitOptions: [
+        "--credentials=github",
         "--credentials-github-repository=acme/local",
         `--credentials-github-actions=${DEFAULT_ACTIONS.join(",")}`,
       ],
@@ -105,17 +87,21 @@ describe("buildCredentials", () => {
       github: [{ repositories: ["acme/local"], actions: DEFAULT_ACTIONS }],
     });
     expect(request.explicitOptions).toEqual([
-      "--credentials=npm",
+      "--credentials=npm,github",
       "--credentials-github-repository=acme/local",
       `--credentials-github-actions=${DEFAULT_ACTIONS.join(",")}`,
     ]);
   });
 
-  test("a repository alone gets the default actions, without looking at the directory", async () => {
+  test("a repository option replaces the local repository, without looking at the directory", async () => {
     const inferRepository = vi.fn(inLocalCheckout);
     await expect(
       buildCredentials(
-        { ...empty, credentialsGithubRepository: "acme/web" },
+        {
+          ...empty,
+          credentials: ["github"],
+          credentialsGithubRepository: "acme/web",
+        },
         inferRepository,
       ),
     ).resolves.toEqual({
@@ -124,6 +110,7 @@ describe("buildCredentials", () => {
       },
       source: { type: "git", url: "https://github.com/acme/web.git" },
       explicitOptions: [
+        "--credentials=github",
         "--credentials-github-repository=acme/web",
         `--credentials-github-actions=${DEFAULT_ACTIONS.join(",")}`,
       ],
@@ -131,12 +118,12 @@ describe("buildCredentials", () => {
     expect(inferRepository).not.toHaveBeenCalled();
   });
 
-  test("actions or an account alone apply to the local repository", async () => {
+  test("actions and an account replace the defaults on the local repository", async () => {
     await expect(
       buildCredentials(
         {
           ...empty,
-          credentials: ["npm"],
+          credentials: ["npm", "github"],
           credentialsGithubActions: ["git:read"],
           credentialsGithubActAs: "@octocat",
         },
@@ -155,7 +142,7 @@ describe("buildCredentials", () => {
       },
       source: { type: "git", url: "https://github.com/acme/local.git" },
       explicitOptions: [
-        "--credentials=npm",
+        "--credentials=npm,github",
         "--credentials-github-repository=acme/local",
         "--credentials-github-actions=git:read",
         "--credentials-github-act-as=@octocat",
@@ -167,6 +154,7 @@ describe("buildCredentials", () => {
     const request = await buildCredentials(
       {
         ...empty,
+        credentials: ["github"],
         credentialsGithubRepository: "acme/web",
         credentialsGithubActions: ["github:issues:read"],
         credentialsGithubActAs: "@octocat",
@@ -185,23 +173,6 @@ describe("buildCredentials", () => {
     expect(request).not.toHaveProperty("explicitOptions");
   });
 
-  test("combines npm and AI Gateway with explicit GitHub options", async () => {
-    const request = await buildCredentials(
-      {
-        ...empty,
-        credentials: ["npm", "ai-gateway"],
-        credentialsGithubRepository: "acme/web",
-        credentialsGithubActions: ["git:read"],
-      },
-      inLocalCheckout,
-    );
-    expect(request.credentials).toEqual({
-      npm: true,
-      aiGateway: true,
-      github: [{ repositories: ["acme/web"], actions: ["git:read"] }],
-    });
-  });
-
   test.each([
     [
       "--credentials-github-repository",
@@ -212,34 +183,25 @@ describe("buildCredentials", () => {
       { credentialsGithubActions: ["git:write" as const] },
     ],
     ["--credentials-github-act-as", { credentialsGithubActAs: "@octocat" }],
-  ])("rejects --credentials=github with %s", async (option, args) => {
-    expect(
-      await failure({ ...empty, ...args, credentials: ["npm", "github"] }),
-    ).toBe(
-      [
-        `Cannot combine --credentials=github with ${option}.`,
-        "hint: github in --credentials requests the default GitHub access. To choose the repository, actions, or account yourself, remove github from --credentials and keep the --credentials-github-* options.",
-      ].join("\n"),
-    );
-  });
-
-  test("--credentials=github outside a GitHub checkout names the explicit option", async () => {
-    expect(
-      await failure({ ...empty, credentials: ["github"] }, outsideCheckout),
-    ).toBe(
-      [
-        "Cannot find a GitHub repository in the current directory: it is not inside a Git repository.",
-        "hint: Replace github in --credentials with --credentials-github-repository OWNER/REPOSITORY.",
-      ].join("\n"),
-    );
-  });
-
-  test("explicit options outside a GitHub checkout need a repository", async () => {
+  ])("%s needs github in --credentials", async (option, args) => {
+    const message = [
+      `${option} needs github in --credentials.`,
+      "hint: Add --credentials=github. The --credentials-github-* options change what it requests.",
+    ].join("\n");
+    const inferRepository = vi.fn(inLocalCheckout);
+    expect(await failure({ ...empty, ...args }, inferRepository)).toBe(message);
     expect(
       await failure(
-        { ...empty, credentialsGithubActions: ["git:write"] },
-        outsideCheckout,
+        { ...empty, credentials: ["npm"], ...args },
+        inferRepository,
       ),
+    ).toBe(message);
+    expect(inferRepository).not.toHaveBeenCalled();
+  });
+
+  test("--credentials=github outside a GitHub checkout names the repository option", async () => {
+    expect(
+      await failure({ ...empty, credentials: ["github"] }, outsideCheckout),
     ).toBe(
       [
         "Cannot find a GitHub repository in the current directory: it is not inside a Git repository.",

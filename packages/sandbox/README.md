@@ -27,9 +27,8 @@ sandbox --help # View all commands
 
 Learn more about the CLI in the [documentation](https://vercel.com/docs/vercel-sandbox/cli-reference).
 
-To give a sandbox access to private npm packages, AI Gateway, or GitHub
-repositories, see
-[Managed credentials](https://github.com/vercel/sandbox/blob/main/packages/sandbox/docs/managed-credentials.md).
+To give a sandbox access to private services, such as your npm registry, see
+[Sandbox Credentials](https://vercel.com/docs/sandbox/concepts/credentials).
 
 ### Agents
 
