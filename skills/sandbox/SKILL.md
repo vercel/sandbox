@@ -987,8 +987,8 @@ CLI does not fall back to a default project. If either value is missing, the
 command fails and names the variables to set.
 
 The CLI reads the team and project variables only with `VERCEL_TOKEN`. With
-`--token`, `VERCEL_AUTH_TOKEN`, or a saved login, pass `--scope` and
-`--project`.
+`--token`, `VERCEL_AUTH_TOKEN`, or a saved login, the CLI ignores them and
+infers the team and project. Pass `--scope` and `--project` to use others.
 
 ## Error Handling
 
