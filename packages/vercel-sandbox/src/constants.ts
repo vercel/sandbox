@@ -59,6 +59,11 @@ export const DEFAULT_SANDBOX_REGION = "iad1";
  * Git and GitHub API actions a sandbox can be granted through
  * `credentials.github`.
  *
+ * The Git actions build on each other. `git:write` lets the sandbox push, but
+ * not change GitHub Actions workflow files (`.github/workflows`) and not
+ * force-push. Those need `git:write-workflows` and `git:force-push`, each of
+ * which includes `git:write`. Every write action includes `git:read`.
+ *
  * @experimental
  */
 export const SANDBOX_GITHUB_CREDENTIAL_ACTIONS = [
