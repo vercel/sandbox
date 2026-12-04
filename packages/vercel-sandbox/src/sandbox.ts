@@ -212,11 +212,6 @@ export interface SandboxCredentials {
    */
   npm?: true;
   /**
-   * Let code in the sandbox call Vercel AI Gateway as the sandbox's project,
-   * with no API key inside the sandbox.
-   */
-  aiGateway?: true;
-  /**
    * Let the sandbox use Git and the GitHub API on your repositories, with no
    * GitHub token inside the sandbox.
    *
@@ -261,19 +256,24 @@ export interface SandboxGitHubCredential {
 export type SandboxMountMode = "read-write" | "snapshot";
 export type SandboxMounts = Record<
   string,
-  Drive | { drive: string; mode: SandboxMountMode }
+  | Drive
+  | { drive: string; mode: "read-write"; snapshot?: never }
+  | { drive: string; mode: "snapshot"; snapshot?: string }
 >;
 
 function toAPIMounts(mounts?: SandboxMounts): SandboxMetaData["mounts"] {
   if (mounts === undefined) return undefined;
   return Object.fromEntries(
-    Object.entries(mounts).map(([path, mount]) => [
-      path,
-      {
-        drive: "mode" in mount ? mount.drive : mount.name,
-        mode: "mode" in mount ? mount.mode : "read-write",
-      },
-    ]),
+    Object.entries(mounts).map(([path, mount]) => {
+      if (!("mode" in mount)) {
+        return [path, { drive: mount.name, mode: "read-write" as const }];
+      }
+      const { drive, mode, snapshot } = mount;
+      if (snapshot !== undefined) {
+        return [path, { drive, mode, snapshot }];
+      }
+      return [path, { drive, mode }];
+    }),
   );
 }
 

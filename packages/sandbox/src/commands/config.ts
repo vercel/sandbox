@@ -17,7 +17,7 @@ import {
 import { vcpusType } from "../args/vcpus";
 import { failoverRegionListType, regionType } from "../args/region";
 import { networkIdOrNoneType } from "../args/network-id";
-import { mounts as mountsOption } from "../args/drive";
+import { formatMounts, mounts as mountsOption } from "../args/drive";
 import { Duration } from "../types/duration";
 import { SnapshotExpiration } from "../types/snapshot-expiration";
 import { ObjectFromKeyValue } from "../args/key-value-pair";
@@ -935,18 +935,6 @@ function formatKeepLastSnapshots(
   }
 
   return parts.join(", ");
-}
-
-function formatMounts(mounts: Sandbox["mounts"]): string {
-  const entries = Object.entries(mounts ?? {});
-  if (entries.length === 0) {
-    return "-";
-  }
-  return entries
-    .map(
-      ([path, { drive, mode }]) => `${drive}:${path}:${mode ?? "read-write"}`,
-    )
-    .join(", ");
 }
 
 function formatPorts(sandbox: Sandbox): string {
