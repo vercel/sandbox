@@ -1,6 +1,7 @@
 import {
   BaseClient,
   parseOrThrow,
+  stripTrailingSlashes,
   type Parsed,
   type RequestParams,
 } from "./base-client.js";
@@ -184,7 +185,7 @@ function resolveBaseUrl(baseUrl?: string): string {
       `Invalid baseUrl "${raw}": query strings and hash fragments are not allowed`,
     );
   }
-  return trimmed.replace(/\/+$/, "");
+  return stripTrailingSlashes(trimmed);
 }
 
 export interface WithFetchOptions {

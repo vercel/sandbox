@@ -19,6 +19,14 @@ const DEFAULT_AGENT = new Agent({
 });
 const LEGACY_COMPATIBLE_AGENT = new Dispatcher1Wrapper(DEFAULT_AGENT);
 
+export function stripTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 47) {
+    end -= 1;
+  }
+  return value.slice(0, end);
+}
+
 /**
  * A base API client that provides a convenience wrapper for fetching where
  * we can pass query parameters as an object, support retries, debugging
@@ -48,7 +56,7 @@ export class BaseClient {
         ? withAuthHeaders(fetch, params.getAuthHeaders)
         : fetch,
     );
-    this.baseUrl = params.baseUrl.replace(/\/+$/, "");
+    this.baseUrl = stripTrailingSlashes(params.baseUrl);
     this.debug = params.debug ?? process.env.DEBUG_FETCH === "true";
     this.token = params.token;
     this.agent = params.fetch ? LEGACY_COMPATIBLE_AGENT : DEFAULT_AGENT;
