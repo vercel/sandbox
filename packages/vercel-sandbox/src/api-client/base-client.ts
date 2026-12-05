@@ -48,7 +48,7 @@ export class BaseClient {
         ? withAuthHeaders(fetch, params.getAuthHeaders)
         : fetch,
     );
-    this.baseUrl = params.baseUrl;
+    this.baseUrl = params.baseUrl.replace(/\/+$/, "");
     this.debug = params.debug ?? process.env.DEBUG_FETCH === "true";
     this.token = params.token;
     this.agent = params.fetch ? LEGACY_COMPATIBLE_AGENT : DEFAULT_AGENT;
@@ -115,7 +115,9 @@ function extractSessionId(url: string): string | undefined {
  * Excludes known sub-paths like /sessions/ and /snapshots/.
  */
 function extractSandboxName(url: string): string | undefined {
-  const match = url.match(/\/v2\/sandboxes\/(?!sessions(?:\/|$|\?))(?!snapshots(?:\/|$|\?))([^/?]+)/);
+  const match = url.match(
+    /\/v2\/sandboxes\/(?!sessions(?:\/|$|\?))(?!snapshots(?:\/|$|\?))([^/?]+)/,
+  );
   return match?.[1];
 }
 
@@ -164,7 +166,7 @@ export async function parse<Data, ErrorData>(
       return new APIError<ErrorData>(response, {
         message: `Can't read response text: ${String(err)}`,
         sessionId,
-        sandboxName
+        sandboxName,
       });
     }));
 
@@ -181,7 +183,7 @@ export async function parse<Data, ErrorData>(
       message: `Can't parse JSON: ${String(error)}`,
       text,
       sessionId,
-      sandboxName
+      sandboxName,
     });
   }
 
@@ -194,7 +196,7 @@ export async function parse<Data, ErrorData>(
       json: json as ErrorData,
       text,
       sessionId,
-      sandboxName
+      sandboxName,
     });
   }
 
@@ -205,7 +207,7 @@ export async function parse<Data, ErrorData>(
       json: json as ErrorData,
       text,
       sessionId,
-      sandboxName
+      sandboxName,
     });
   }
 
@@ -221,7 +223,11 @@ export async function parseOrThrow<Data, ErrorData>(
   response: Response,
   responseText?: string,
 ): Promise<Parsed<Data>> {
-  const result = await parse<Data, ErrorData>(validator, response, responseText);
+  const result = await parse<Data, ErrorData>(
+    validator,
+    response,
+    responseText,
+  );
   if (result instanceof APIError) {
     throw result;
   }
