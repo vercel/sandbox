@@ -1,6 +1,7 @@
 import {
   BaseClient,
   parseOrThrow,
+  stripTrailingSlashes,
   type Parsed,
   type RequestParams,
 } from "./base-client.js";
@@ -151,7 +152,49 @@ function decodeUnverifiedToken(token: string): Claims | null {
   }
 }
 
+const DEFAULT_BASE_URL = "https://api.vercel.com";
+
+function resolveBaseUrl(baseUrl?: string): string {
+  const raw =
+    baseUrl !== undefined
+      ? baseUrl
+      : process.env.VERCEL_SANDBOX_API_URL?.trim() || undefined;
+  if (raw === undefined) {
+    return DEFAULT_BASE_URL;
+  }
+
+  const trimmed = raw.trim();
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error(`Invalid baseUrl: "${raw}"`);
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error(
+      `Invalid baseUrl "${raw}": protocol must be http: or https:`,
+    );
+  }
+  if (parsed.username || parsed.password) {
+    throw new Error(
+      `Invalid baseUrl "${raw}": embedded credentials are not allowed`,
+    );
+  }
+  if (parsed.search || parsed.hash) {
+    throw new Error(
+      `Invalid baseUrl "${raw}": query strings and hash fragments are not allowed`,
+    );
+  }
+  return stripTrailingSlashes(trimmed);
+}
+
 export interface WithFetchOptions {
+  /**
+   * Base URL for Sandbox API requests (for example, a local sandbox daemon or
+   * reverse proxy). Defaults to `process.env.VERCEL_SANDBOX_API_URL` when set,
+   * otherwise `"https://api.vercel.com"`.
+   */
+  baseUrl?: string;
   fetch?: typeof globalThis.fetch;
   /**
    * Builds the headers that authenticate each API request, retries included,
@@ -178,7 +221,7 @@ export class APIClient extends BaseClient {
   }) {
     super({
       // Call the API host directly: `vercel.com/api` adds an extra edge hop.
-      baseUrl: params.baseUrl ?? "https://api.vercel.com",
+      baseUrl: resolveBaseUrl(params.baseUrl),
       token: params.token,
       debug: false,
       fetch: params.fetch,
