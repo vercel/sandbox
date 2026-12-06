@@ -943,7 +943,8 @@ export class Sandbox implements ExecutionContext {
   }
 
   /**
-   * Retrieve an existing sandbox and resume its session.
+   * Retrieve an existing sandbox. By default, this call does not resume a
+   * stopped sandbox. Pass `resume: true` to resume it.
    *
    * @param params - Get parameters and optional credentials.
    * @returns A promise resolving to the {@link Sandbox}.
@@ -1235,11 +1236,13 @@ export class Sandbox implements ExecutionContext {
   }
 
   /**
-   * Internal helper to start a command in the sandbox.
+   * Get a previously run command by its ID from the current session,
+   * resuming the sandbox if needed.
    *
-   * @param params - Command execution parameters.
-   * @returns A {@link Command} or {@link CommandFinished}, depending on `detached`.
-   * @internal
+   * @param cmdId - ID of the command to retrieve
+   * @param opts - Optional parameters.
+   * @param opts.signal - An AbortSignal to cancel the operation.
+   * @returns A {@link Command} instance representing the command
    */
   async getCommand(
     cmdId: string,
