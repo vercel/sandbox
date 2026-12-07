@@ -4,6 +4,7 @@ import retry from "async-retry";
 
 export interface RequestOptions {
   onRetry?(error: any, options: RequestOptions): void;
+  closeRetryResponse?(): Promise<void>;
   retry?: Partial<RetryOptions>;
 }
 
@@ -46,12 +47,13 @@ export function withRetry<T extends RequestInit>(
 
     try {
       return (await retry(async (bail, attempt) => {
+        const hasRetriesRemaining =
+          retryOpts.forever || attempt <= retryOpts.retries;
         try {
           if (opts.signal?.aborted) {
             return bail(opts.signal.reason || new Error("Request aborted"));
           }
           const response = await rawFetch(url, opts);
-
           if (response.status === 429) {
             const retryAfter = Number(response.headers.get("Retry-After"));
 
@@ -61,10 +63,11 @@ export function withRetry<T extends RequestInit>(
               return bail(new APIError(response));
             }
 
-            const hasRetriesRemaining =
-              retryOpts.forever || attempt <= retryOpts.retries;
-            if (retryAfter > 0 && hasRetriesRemaining) {
-              await waitForRetry(retryAfter * 1000, opts.signal);
+            if (hasRetriesRemaining) {
+              await opts.closeRetryResponse?.();
+              if (retryAfter > 0) {
+                await waitForRetry(retryAfter * 1000, opts.signal);
+              }
             }
 
             throw new APIError(response);
@@ -75,6 +78,7 @@ export function withRetry<T extends RequestInit>(
            * order to retry.
            */
           if (response.status >= 500 && response.status < 600) {
+            if (hasRetriesRemaining) await opts.closeRetryResponse?.();
             throw new APIError(response);
           }
 
@@ -96,6 +100,8 @@ export function withRetry<T extends RequestInit>(
             return bail(opts.signal.reason || new Error("Request aborted"));
           }
 
+          // Earlier responses have been closed and cannot be returned.
+          if (!hasRetriesRemaining && opts.closeRetryResponse) return bail(error);
           throw error;
         }
       }, retryOpts)) as Response;

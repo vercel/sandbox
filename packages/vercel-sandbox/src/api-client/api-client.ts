@@ -27,13 +27,18 @@ import {
   type CommandData,
 } from "./validators.js";
 import { APIError, StreamError } from "./api-error.js";
-import type { AuthHeadersProvider } from "./auth-headers.js";
+import {
+  isDpopNonceChallenge,
+  type AuthHeadersProvider,
+} from "./auth-headers.js";
 import { FileWriter } from "./file-writer.js";
 import { VERSION } from "../version.js";
 import { consumeReadable } from "../utils/consume-readable.js";
 import { z } from "zod";
 import jsonlines from "jsonlines";
 import os from "os";
+import { constants } from "node:fs";
+import { open } from "node:fs/promises";
 import { Readable } from "stream";
 import { normalizePath } from "../utils/normalizePath.js";
 import { getVercelOidcToken } from "@vercel/oidc";
@@ -50,6 +55,12 @@ import { StringDecoder } from "node:string_decoder";
 
 const STDIN_MAX_RETRIES = 5;
 const STDIN_MAX_STALLED_TIMEOUTS = 2;
+
+type FileContents =
+  | { content: string | Uint8Array }
+  | { content?: undefined; localPath: string };
+
+export type SandboxFileWrite = { path: string; mode?: number } & FileContents;
 
 function stdinBackoff(attempt: number) {
   return 400 * 2 ** attempt;
@@ -671,31 +682,6 @@ export class APIClient extends BaseClient {
     );
   }
 
-  getFileWriter(params: {
-    sessionId: string;
-    extractDir: string;
-    signal?: AbortSignal;
-  }) {
-    const writer = new FileWriter();
-    return {
-      response: (async () => {
-        return this.request(
-          `/v2/sandboxes/sessions/${params.sessionId}/fs/write`,
-          {
-            method: "POST",
-            headers: {
-              "content-type": "application/gzip",
-              "x-cwd": params.extractDir,
-            },
-            body: await consumeReadable(writer.readable),
-            signal: params.signal,
-          },
-        );
-      })(),
-      writer,
-    };
-  }
-
   async listSessions(params: {
     /**
      * The ID or name of the project to which the sessions belong.
@@ -815,34 +801,137 @@ export class APIClient extends BaseClient {
   async writeFiles(params: {
     sessionId: string;
     cwd: string;
-    files: {
-      path: string;
-      content: string | Uint8Array;
-      mode?: number;
-    }[];
+    files: SandboxFileWrite[];
     extractDir: string;
     signal?: AbortSignal;
   }) {
-    const { writer, response } = this.getFileWriter({
-      sessionId: params.sessionId,
-      extractDir: params.extractDir,
-      signal: params.signal,
-    });
-
-    for (const file of params.files) {
-      await writer.addFile({
+    params.signal?.throwIfAborted();
+    const files = params.files.map((file) => {
+      const { path, mode, content } = file;
+      return {
         name: normalizePath({
-          filePath: file.path,
+          filePath: path,
           extractDir: params.extractDir,
           cwd: params.cwd,
         }),
-        content: file.content,
-        mode: file.mode,
-      });
-    }
+        mode,
+        ...(content === undefined
+          ? { content, localPath: file.localPath }
+          : { content }),
+      };
+    });
+    const streaming = files.some((file) => file.content === undefined);
 
-    writer.end();
-    await parseOrThrow(EmptyResponse, await response);
+    const path = `/v2/sandboxes/sessions/${params.sessionId}/fs/write`;
+    let closeAttempt: (() => Promise<void>) | undefined;
+    const send = async () => {
+      const controller = new AbortController();
+      const signal = params.signal
+        ? AbortSignal.any([params.signal, controller.signal])
+        : controller.signal;
+      const writer = new FileWriter();
+      const body = streaming
+        ? Readable.toWeb(writer.readable, { strategy: { highWaterMark: 1 } })
+        : consumeReadable(writer.readable);
+      const archive = (async () => {
+        for (const file of files) {
+          signal.throwIfAborted();
+          if (file.content !== undefined) {
+            await writer.addFile(file);
+            continue;
+          }
+          const handle = await open(
+            file.localPath,
+            constants.O_RDONLY | constants.O_NONBLOCK,
+          );
+          try {
+            const info = await handle.stat();
+            if (!info.isFile()) {
+              throw new Error(`Expected a regular file: ${file.localPath}`);
+            }
+            signal.throwIfAborted();
+            const end = info.size - 1;
+            const knownSize =
+              end >= 0 &&
+              (await handle
+                .read(Buffer.alloc(1), 0, 1, end)
+                .then(({ bytesRead }) => bytesRead === 1)
+                .catch((error) => {
+                  if (error.code === "EINVAL" || error.code === "ESPIPE") {
+                    return false;
+                  }
+                  throw error;
+                }));
+            signal.throwIfAborted();
+            await writer.addFile({
+              name: file.name,
+              mode: file.mode,
+              ...(knownSize
+                ? {
+                    size: info.size,
+                    content: handle.createReadStream({
+                      start: 0,
+                      end,
+                      autoClose: false,
+                      signal,
+                    }),
+                  }
+                : { content: await handle.readFile({ signal }) }),
+            });
+          } finally {
+            await handle.close();
+          }
+        }
+        await writer.end();
+      })();
+      closeAttempt = async () => {
+        controller.abort();
+        writer.destroy();
+        await archive.catch(() => {});
+      };
+      const request = (async () => {
+        return this.request(path, {
+          method: "POST",
+          headers: {
+            "content-type": "application/gzip",
+            "x-cwd": params.extractDir,
+          },
+          body: await body,
+          signal,
+          ...(streaming ? { duplex: "half", retry: { retries: 0 } } : {}),
+        });
+      })();
+      try {
+        const response = await Promise.race([
+          request,
+          archive.then(() => request),
+        ]);
+        if (response.ok) await archive;
+        return response;
+      } catch (error) {
+        await closeAttempt();
+        throw error;
+      }
+    };
+
+    try {
+      const response = streaming
+        ? await withRetry(async () => {
+            const response = await send();
+            if (!this.hasAuthHeaders || !isDpopNonceChallenge(response)) {
+              return response;
+            }
+            await closeAttempt?.();
+            return send();
+          })(path, {
+            signal: params.signal,
+            closeRetryResponse: async () => closeAttempt?.(),
+          })
+        : await send();
+      await parseOrThrow(EmptyResponse, response);
+    } finally {
+      await closeAttempt?.();
+    }
   }
 
   async readFile(params: {

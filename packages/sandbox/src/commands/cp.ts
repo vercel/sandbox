@@ -140,6 +140,44 @@ export const cp = cmd.command({
     const spinner = ora({
       text: `Reading source file (${source.path})...`,
     }).start();
+    if (source.type === "local" && dest.type === "remote") {
+      try {
+        await fs.access(source.path, fsConstants.R_OK);
+        const sourceStat = localSourceStat?.isFile()
+          ? localSourceStat
+          : await fs.stat(source.path);
+        const descriptorPath = /^\/dev\/(?:fd\/|std(?:in|out|err)$)/;
+        const canStream =
+          sourceStat.isFile() &&
+          !descriptorPath.test(path.resolve(source.path)) &&
+          !(localSourceStat?.isSymbolicLink() &&
+            descriptorPath.test(await fs.realpath(source.path)));
+        const input = canStream
+          ? { localPath: source.path }
+          : { content: await fs.readFile(source.path) };
+        spinner.text = `Writing to destination file (${dest.path})...`;
+        const sandbox = await getSandbox(dest.sandboxName);
+        await sandbox.writeFiles([
+          {
+            path: dest.path,
+            ...input,
+            mode: recursive && localSourceStat?.isFile()
+              ? localSourceStat.mode & 0o777
+              : undefined,
+          },
+        ]);
+      } catch (error) {
+        const fileError = error as NodeJS.ErrnoException;
+        if (fileError.code !== "ENOENT" || fileError.path !== source.path) {
+          throw error;
+        }
+        process.exitCode = 1;
+        spinner.fail(`Source file (${source.path}) not found.`);
+        return;
+      }
+      spinner.succeed(`Copied ${source.path} to ${dest.path} successfully!`);
+      return;
+    }
     let sourceFile: Buffer<ArrayBufferLike> | null = null;
 
     if (source.type === "local") {
@@ -180,28 +218,7 @@ export const cp = cmd.command({
     }
 
     spinner.text = `Writing to destination file (${dest.path})...`;
-
-    if (dest.type === "local") {
-      await fs.writeFile(dest.path, sourceFile);
-    } else {
-      const sandbox = await sandboxClient.get({
-        name: dest.sandboxName,
-        teamId: scope.team,
-        projectId: scope.project,
-        token: scope.token,
-      });
-      await sandbox.writeFiles([
-        {
-          path: dest.path,
-          content: sourceFile,
-          mode:
-            recursive && localSourceStat?.isFile()
-              ? localSourceStat.mode & 0o777
-              : undefined,
-        },
-      ]);
-    }
-
+    await fs.writeFile(dest.path, sourceFile);
     spinner.succeed(`Copied ${source.path} to ${dest.path} successfully!`);
   },
 });
@@ -230,14 +247,27 @@ async function uploadDirectory(
   let done = 0;
   for (const batch of batchBySize(files, UPLOAD_BATCH_BYTES)) {
     spinner.text = `Uploading ${done}/${entries.length} entries to ${dest.sandboxName}:${dest.path}...`;
+    const largestFile = batch.reduce((largest, file) =>
+      file.size > largest.size ? file : largest,
+    );
     const contents = await mapWithConcurrency(
       batch,
       UPLOAD_READ_CONCURRENCY,
-      async (file) => ({
-        path: path.posix.join(dest.path, file.rel),
-        content: await fs.readFile(file.abs),
-        mode: file.mode,
-      }),
+      async (file) => {
+        const entry = {
+          path: path.posix.join(dest.path, file.rel),
+          mode: file.mode,
+        };
+        if (file !== largestFile) {
+          await using handle = await fs.open(file.abs, "r");
+          const buffer = Buffer.allocUnsafe(file.size + 1);
+          const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
+          if (bytesRead === file.size) {
+            return { ...entry, content: buffer.subarray(0, bytesRead) };
+          }
+        }
+        return { ...entry, localPath: file.abs };
+      },
     );
     await sandbox.writeFiles(contents);
     done += batch.length;

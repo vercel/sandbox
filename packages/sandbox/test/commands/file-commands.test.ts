@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import * as cmd from "cmd-ts";
+import type { Sandbox } from "@vercel/sandbox";
 import fs from "node:fs/promises";
 import { createReadStream } from "node:fs";
 import os from "node:os";
@@ -29,12 +30,14 @@ function fakeSandbox(root: string) {
   const resolve = (p: string) => path.join(root, p);
   return {
     writeFiles: vi.fn(
-      async (
-        files: { path: string; content: string | Uint8Array; mode?: number }[],
-      ) => {
+      async (files: Parameters<Sandbox["writeFiles"]>[0]) => {
         for (const file of files) {
           await fs.mkdir(path.dirname(resolve(file.path)), { recursive: true });
-          await fs.writeFile(resolve(file.path), file.content);
+          if ("localPath" in file) {
+            await fs.copyFile(file.localPath, resolve(file.path));
+          } else {
+            await fs.writeFile(resolve(file.path), file.content);
+          }
           if (file.mode !== undefined)
             await fs.chmod(resolve(file.path), file.mode);
         }
@@ -219,6 +222,18 @@ describe("file commands against a fake sandbox", () => {
     expect(
       (await fs.stat(path.join(remoteRoot, "bin/run.sh"))).mode & 0o777,
     ).toBe(0o755);
+  });
+
+  test.skipIf(process.platform === "win32")("copy accepts a special file through a symlink", async () => {
+    const { cp } = await import("../../src/commands/cp");
+    const source = path.join(tmp, "empty");
+    await fs.symlink("/dev/null", source);
+
+    await cmd.run(cp, [source, "sbx:/empty", ...scopeArgs]);
+
+    expect(sandbox.writeFiles).toHaveBeenCalledWith([
+      { path: "/empty", content: Buffer.alloc(0) },
+    ]);
   });
 
   test("copy -r rejects symlinked local destination directories", async () => {
