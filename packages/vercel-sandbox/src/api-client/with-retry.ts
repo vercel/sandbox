@@ -4,7 +4,7 @@ import retry from "async-retry";
 
 export interface RequestOptions {
   onRetry?(error: any, options: RequestOptions): void;
-  closeRetryResponse?(): Promise<void>;
+  closeRetryResponse?(response: Response): void | Promise<void>;
   retry?: Partial<RetryOptions>;
 }
 
@@ -64,7 +64,7 @@ export function withRetry<T extends RequestInit>(
             }
 
             if (hasRetriesRemaining) {
-              await opts.closeRetryResponse?.();
+              await opts.closeRetryResponse?.(response);
               if (retryAfter > 0) {
                 await waitForRetry(retryAfter * 1000, opts.signal);
               }
@@ -78,7 +78,7 @@ export function withRetry<T extends RequestInit>(
            * order to retry.
            */
           if (response.status >= 500 && response.status < 600) {
-            if (hasRetriesRemaining) await opts.closeRetryResponse?.();
+            if (hasRetriesRemaining) await opts.closeRetryResponse?.(response);
             throw new APIError(response);
           }
 
@@ -101,7 +101,8 @@ export function withRetry<T extends RequestInit>(
           }
 
           // Earlier responses have been closed and cannot be returned.
-          if (!hasRetriesRemaining && opts.closeRetryResponse) return bail(error);
+          if (!hasRetriesRemaining && opts.closeRetryResponse)
+            return bail(error);
           throw error;
         }
       }, retryOpts)) as Response;

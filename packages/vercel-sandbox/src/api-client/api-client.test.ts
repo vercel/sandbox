@@ -10,6 +10,80 @@ import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 
 describe("APIClient", () => {
+  it("preserves the timeout error during buffered upload compression", async () => {
+    const controller = new AbortController();
+    const reason = new DOMException("Upload timed out", "TimeoutError");
+    const fetch = vi.fn<typeof globalThis.fetch>();
+    const client = new APIClient({ teamId: "team_123", token: "1234", fetch });
+    const upload = client.writeFiles({
+      sessionId: "sbx_123",
+      cwd: "/",
+      extractDir: "/",
+      files: [{ path: "/file", content: "data" }],
+      signal: controller.signal,
+    });
+
+    controller.abort(reason);
+
+    await expect(upload).rejects.toBe(reason);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("cancels a discarded response when retrying a buffered upload", async () => {
+    const cancel = vi.fn();
+    const fetch = vi.fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(
+        new Response(new ReadableStream({ cancel }), { status: 503 }),
+      )
+      .mockResolvedValueOnce(new Response("{}"));
+    const client = new APIClient({ teamId: "team_123", token: "1234", fetch });
+
+    await client.writeFiles({
+      sessionId: "sbx_123",
+      cwd: "/",
+      extractDir: "/",
+      files: [{ path: "/file", content: "data" }],
+    });
+
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(cancel).toHaveBeenCalledOnce();
+  });
+
+  it("preserves the timeout error while streaming an upload", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "sandbox-upload-"));
+    const localPath = join(directory, "file");
+    const controller = new AbortController();
+    const reason = new DOMException("Upload timed out", "TimeoutError");
+    const fetch = vi.fn<typeof globalThis.fetch>(async (_url, init) => {
+      const reader = (init?.body as ReadableStream<Uint8Array>).getReader();
+      try {
+        await reader.read();
+        controller.abort(reason);
+        await reader.closed;
+        return new Response("{}");
+      } finally {
+        reader.releaseLock();
+      }
+    });
+    const client = new APIClient({ teamId: "team_123", token: "1234", fetch });
+
+    try {
+      await writeFile(localPath, randomBytes(1024 * 1024));
+      await expect(
+        client.writeFiles({
+          sessionId: "sbx_123",
+          cwd: "/",
+          extractDir: "/",
+          files: [{ path: "/file", localPath }],
+          signal: controller.signal,
+        }),
+      ).rejects.toBe(reason);
+      expect(fetch).toHaveBeenCalledTimes(1);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
   it.each([503, 401])("rebuilds a mixed upload after an early %i", async (status) => {
     const directory = await mkdtemp(join(tmpdir(), "sandbox-upload-"));
     const localPath = join(directory, "file");

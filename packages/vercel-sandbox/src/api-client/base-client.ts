@@ -1,4 +1,3 @@
-import type { Options as RetryOptions } from "async-retry";
 import { APIError } from "./api-error.js";
 import { z, ZodType } from "zod";
 import { array } from "../utils/array.js";
@@ -6,13 +5,11 @@ import { withRetry, type RequestOptions } from "./with-retry.js";
 import { withAuthHeaders, type AuthHeadersProvider } from "./auth-headers.js";
 import { Agent, Dispatcher1Wrapper, fetch as undiciFetch } from "undici";
 
-export interface RequestParams extends RequestInit {
+export interface RequestParams extends RequestInit, RequestOptions {
   duplex?: "half";
   headers?: Record<string, string>;
   method?: string;
-  onRetry?(error: any, options: RequestOptions): void;
   query?: Record<string, number | string | null | undefined | string[]>;
-  retry?: Partial<RetryOptions>;
 }
 
 const DEFAULT_AGENT = new Agent({
