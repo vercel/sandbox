@@ -20,7 +20,10 @@ import { StyledError } from "../error";
 
 function makeApiError(status: number, json?: unknown): APIError<unknown> {
   return new APIError(
-    new Response("", { status, statusText: status === 400 ? "Bad Request" : "Error" }),
+    new Response("", {
+      status,
+      statusText: status === 400 ? "Bad Request" : "Error",
+    }),
     { json },
   );
 }
@@ -36,12 +39,12 @@ describe("isApiTimeoutError", () => {
   });
 
   it("detects undici connect/headers timeouts via cause.code", () => {
-    expect(isApiTimeoutError({ cause: { code: "UND_ERR_CONNECT_TIMEOUT" } })).toBe(
-      true,
-    );
-    expect(isApiTimeoutError({ cause: { code: "UND_ERR_HEADERS_TIMEOUT" } })).toBe(
-      true,
-    );
+    expect(
+      isApiTimeoutError({ cause: { code: "UND_ERR_CONNECT_TIMEOUT" } }),
+    ).toBe(true);
+    expect(
+      isApiTimeoutError({ cause: { code: "UND_ERR_HEADERS_TIMEOUT" } }),
+    ).toBe(true);
   });
 
   it("detects the `fetch failed` TypeError wrapper", () => {
@@ -52,9 +55,9 @@ describe("isApiTimeoutError", () => {
 
   it("returns false for unrelated errors and non-objects", () => {
     expect(isApiTimeoutError(new Error("boom"))).toBe(false);
-    expect(isApiTimeoutError({ name: "TypeError", message: "fetch failed" })).toBe(
-      false,
-    );
+    expect(
+      isApiTimeoutError({ name: "TypeError", message: "fetch failed" }),
+    ).toBe(false);
     expect(isApiTimeoutError(undefined)).toBe(false);
     expect(isApiTimeoutError("nope")).toBe(false);
   });
@@ -97,9 +100,7 @@ describe("formatApiError", () => {
     expect(styled.message).not.toContain("response buffer");
     expect(styled.message).toContain("status code: 404");
     // The hint is the closing line of the quiet form.
-    expect(styled.message.trimEnd().split("\n").at(-1)).toContain(
-      "sandbox ls",
-    );
+    expect(styled.message.trimEnd().split("\n").at(-1)).toContain("sandbox ls");
   });
 
   it("restores request detail on lookup 404s when DEBUG=sandbox:errors", async () => {
@@ -142,6 +143,24 @@ describe("formatApiError", () => {
       const lines = stripVTControlCharacters(styled.message).split("\n");
       expect(lines[0]).toBe(message);
       expect(lines).toContain(`├▶ hint: ${hint}`);
+      expect(lines.at(-1)).toMatch(/^╰▶ hint: the full response buffer/);
+    },
+  );
+
+  it.each([
+    "Managed Git credentials are not enabled for this project.",
+    "Managed GitHub API credentials are not enabled for this project.",
+  ])(
+    "says to contact Vercel Support when the API answers: %s",
+    async (message) => {
+      const styled = await formatApiError(
+        makeApiError(400, { error: { code: "bad_request", message } }),
+      );
+      const lines = stripVTControlCharacters(styled.message).split("\n");
+      expect(lines[0]).toBe(message);
+      expect(lines).toContain(
+        "├▶ hint: contact Vercel Support at https://vercel.com/help to have this project opted in.",
+      );
       expect(lines.at(-1)).toMatch(/^╰▶ hint: the full response buffer/);
     },
   );
