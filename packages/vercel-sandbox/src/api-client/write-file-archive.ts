@@ -6,57 +6,63 @@ import { FileWriter, type ArchiveFile } from "./file-writer.js";
 import { EmptyResponse } from "./validators.js";
 import { withRetry } from "./with-retry.js";
 
-export async function writeFileArchive(
-  {
-    files,
-    path,
-    extractDir,
-    signal,
-    hasAuthHeaders,
-  }: {
-    files: ArchiveFile[];
-    path: string;
-    extractDir: string;
-    signal?: AbortSignal;
-    hasAuthHeaders: boolean;
-  },
-  request: (path: string, opts: RequestParams) => Promise<Response>,
-) {
-  const post = (opts: RequestParams) =>
-    request(path, {
-      ...opts,
-      method: "POST",
-      headers: { "content-type": "application/gzip", "x-cwd": extractDir },
-    });
+interface ArchiveUpload {
+  files: ArchiveFile[];
+  path: string;
+  extractDir: string;
+  signal?: AbortSignal;
+  hasAuthHeaders: boolean;
+}
 
-  if (files.every((file) => file.content !== undefined)) {
-    const writer = new FileWriter(signal);
-    const [body] = await Promise.all([
-      consumeReadable(writer.readable),
-      writer.write(files),
-    ]).catch((error) => {
-      signal?.throwIfAborted();
-      throw error;
-    });
-    const response = await post({
-      body,
-      signal,
-      closeRetryResponse(response) {
-        void response.body?.cancel().catch(() => {});
-      },
-    });
-    await parseOrThrow(EmptyResponse, response);
-    return;
+type ArchiveRequest = (path: string, options: RequestParams) => Promise<Response>;
+
+export async function writeFileArchive(
+  upload: ArchiveUpload,
+  request: ArchiveRequest,
+) {
+  const { files, path, extractDir, signal } = upload;
+  if (files.some((file) => file.content === undefined)) {
+    return writeStreamedArchive(upload, request);
   }
 
-  const rejectedAttempts = new WeakMap<Response, () => Promise<void>>();
-  const closeAttempt = async (response: Response) => {
-    const cancel = rejectedAttempts.get(response);
-    rejectedAttempts.delete(response);
-    await cancel?.();
-  };
+  const writer = new FileWriter(signal);
+  const [body] = await Promise.all([
+    consumeReadable(writer.readable),
+    writer.write(files),
+  ]).catch((error) => {
+    signal?.throwIfAborted();
+    throw error;
+  });
+  const response = await request(path, {
+    method: "POST",
+    headers: { "content-type": "application/gzip", "x-cwd": extractDir },
+    body,
+    signal,
+    closeRetryResponse(response) {
+      void response.body?.cancel().catch(() => {});
+    },
+  });
+  await parseOrThrow(EmptyResponse, response);
+}
 
-  async function postStream() {
+async function writeStreamedArchive(
+  { files, path, extractDir, signal, hasAuthHeaders }: ArchiveUpload,
+  request: ArchiveRequest,
+) {
+  // Retries run serially, so only one attempt needs cleanup.
+  let activeAttempt:
+    | { controller: AbortController; writing: Promise<void> }
+    | undefined;
+
+  async function cancelAttempt() {
+    if (!activeAttempt) return;
+    const { controller, writing } = activeAttempt;
+    activeAttempt = undefined;
+    controller.abort();
+    await writing.catch(() => {});
+  }
+
+  async function sendAttempt() {
     const controller = new AbortController();
     const attemptSignal = signal
       ? AbortSignal.any([signal, controller.signal])
@@ -66,40 +72,50 @@ export async function writeFileArchive(
       strategy: { highWaterMark: 1 },
     });
     const writing = writer.write(files);
-    const cancel = async () => {
-      controller.abort();
-      await writing.catch(() => {});
-    };
+    activeAttempt = { controller, writing };
 
     try {
-      const posted = post({
+      const responsePromise = request(path, {
+        method: "POST",
+        headers: { "content-type": "application/gzip", "x-cwd": extractDir },
         body,
         duplex: "half",
         signal: attemptSignal,
         retry: { retries: 0 },
       });
-      // A local read error can arrive before the server responds.
-      const response = await Promise.race([posted, writing.then(() => posted)]);
-      if (response.ok) await writing;
-      else rejectedAttempts.set(response, cancel);
+      // Surface local file errors while waiting for the server.
+      const response = await Promise.race([
+        responsePromise,
+        writing.then(() => responsePromise),
+      ]);
+      if (response.ok) {
+        await writing;
+        activeAttempt = undefined;
+      }
       return response;
     } catch (error) {
-      await cancel();
+      await cancelAttempt();
       signal?.throwIfAborted();
       throw error;
     }
   }
 
-  const response = await withRetry(async () => {
-    const response = await postStream();
-    if (!hasAuthHeaders || !isDpopNonceChallenge(response)) return response;
-    await closeAttempt(response);
-    return postStream();
-  })(path, { signal, closeRetryResponse: closeAttempt });
+  const sendWithRetry = withRetry(async () => {
+    const response = await sendAttempt();
+    if (hasAuthHeaders && isDpopNonceChallenge(response)) {
+      await cancelAttempt();
+      return sendAttempt();
+    }
+    return response;
+  });
 
   try {
+    const response = await sendWithRetry(path, {
+      signal,
+      closeRetryResponse: cancelAttempt,
+    });
     await parseOrThrow(EmptyResponse, response);
   } finally {
-    await closeAttempt(response);
+    await cancelAttempt();
   }
 }

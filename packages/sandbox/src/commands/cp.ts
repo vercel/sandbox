@@ -22,6 +22,7 @@ const UPLOAD_BATCH_BYTES = 32 * 1024 * 1024;
 const UPLOAD_READ_CONCURRENCY = 8;
 /** Download at most this many files at once. */
 const DOWNLOAD_CONCURRENCY = 8;
+const DESCRIPTOR_PATH = /^\/dev\/(?:fd\/|std(?:in|out|err)$)/;
 
 export const args = {} as const;
 
@@ -146,12 +147,11 @@ export const cp = cmd.command({
         const sourceStat = localSourceStat?.isFile()
           ? localSourceStat
           : await fs.stat(source.path);
-        const descriptorPath = /^\/dev\/(?:fd\/|std(?:in|out|err)$)/;
         const canStream =
           sourceStat.isFile() &&
-          !descriptorPath.test(path.resolve(source.path)) &&
+          !DESCRIPTOR_PATH.test(path.resolve(source.path)) &&
           !(localSourceStat?.isSymbolicLink() &&
-            descriptorPath.test(await fs.realpath(source.path)));
+            DESCRIPTOR_PATH.test(await fs.realpath(source.path)));
         const input = canStream
           ? { localPath: source.path }
           : { content: await fs.readFile(source.path) };
