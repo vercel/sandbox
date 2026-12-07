@@ -228,11 +228,9 @@ describe("file commands against a fake sandbox", () => {
         Readable.from(
           (async function* () {
             yield Buffer.from("partial");
-            if (!existing) {
-              await expect(fs.stat(dest)).rejects.toMatchObject({
-                code: "ENOENT",
-              });
-            }
+            if (existing)
+              expect(await fs.readFile(dest, "utf8")).toBe("original");
+            else expect((await fs.stat(dest)).isFile()).toBe(true);
             throw new Error("Connection closed");
           })(),
         ),
@@ -243,6 +241,28 @@ describe("file commands against a fake sandbox", () => {
       if (existing) expect(await fs.readFile(dest, "utf8")).toBe("original");
       else
         await expect(fs.stat(dest)).rejects.toMatchObject({ code: "ENOENT" });
+    },
+  );
+
+  test.skipIf(process.platform === "win32")(
+    "a new download leaves a replacement destination in place",
+    async () => {
+      const { cp } = await import("../../src/commands/cp");
+      const dest = path.join(tmp, "out.txt");
+      sandbox.readFile.mockResolvedValueOnce(
+        Readable.from(
+          (async function* () {
+            yield Buffer.from("download");
+            await fs.rename(dest, path.join(tmp, "moved.txt"));
+            await fs.writeFile(dest, "replacement");
+          })(),
+        ),
+      );
+
+      await expect(
+        cmd.run(cp, ["sbx:/out.txt", dest, ...scopeArgs]),
+      ).rejects.toThrow("Copy destination changed during download");
+      expect(await fs.readFile(dest, "utf8")).toBe("replacement");
     },
   );
 
@@ -276,8 +296,10 @@ describe("file commands against a fake sandbox", () => {
       const parent = recursive ? path.join(tmp, "missing-parent") : tmp;
       const dest = path.join(parent, "out.txt");
       const paths = ["sbx:/out.txt", dest, ...scopeArgs];
+      const resolveStagingDirectory = vi.spyOn(fs, "realpath");
       await cmd.run(cp, recursive ? ["-r", ...paths] : paths);
       expect(await fs.readFile(dest, "utf8")).toBe("result");
+      expect(resolveStagingDirectory).not.toHaveBeenCalled();
     },
   );
 
@@ -348,10 +370,8 @@ describe("file commands against a fake sandbox", () => {
     await fs.writeFile(destination, "original contents", { mode: 0o600 });
     await fs.link(destination, hardLink);
     await fs.writeFile(path.join(remoteRoot, "out.txt"), "new");
-    const publish = vi.spyOn(fs, "link");
 
     await cmd.run(cp, ["sbx:/out.txt", destination, ...scopeArgs]);
-    expect(publish).not.toHaveBeenCalled();
     expect(await fs.readFile(hardLink, "utf8")).toBe("new");
     if (process.platform !== "win32") {
       expect((await fs.stat(destination)).mode & 0o777).toBe(0o600);

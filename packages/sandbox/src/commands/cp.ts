@@ -10,7 +10,6 @@ import {
   createWriteStream,
   fstatSync,
   lstatSync,
-  rmdirSync,
   rmSync,
   unlinkSync,
   write,
@@ -471,18 +470,17 @@ async function downloadLocalFile(
         )
       : tmpdir();
   const attemptedDirectories = new Set<string>();
-  let alternateDirectory = targetDirectory;
   let mayRetryStaging = false;
-  let newTarget: boolean | undefined;
+  let destinationExists: boolean | undefined;
 
   async function download(retryDirectory?: string) {
+    mayRetryStaging = false;
     const controller = new AbortController();
-    const remote = await sandbox.readFile(
+    const content = await sandbox.readFile(
       { path: source },
       { signal: controller.signal },
     );
-    if (!remote) return false;
-    const content = remote;
+    if (!content) return false;
 
     let sourceError: unknown;
     const recordError = (error: unknown) => {
@@ -500,181 +498,86 @@ async function downloadLocalFile(
       },
     };
 
+    const transferTo = async (handle: FileHandle, filename: string) => {
+      if (sourceError) throw sourceError;
+      await pipeline(
+        content,
+        createWriteStream(filename, {
+          fd: handle.fd,
+          autoClose: false,
+          // The caller owns the descriptor, including on pipeline errors.
+          fs: { write, writev, close: (_, callback) => callback(null) },
+        }),
+      );
+      transferred = true;
+    };
+
     try {
       await recursive?.prepareParent();
-      newTarget ??= !(await fs.lstat(target).catch((error) => {
-        if (error.code !== "ENOENT") throw error;
-      }));
-      const publish =
-        !retryDirectory &&
-        newTarget &&
-        (process.platform === "linux" || process.platform === "darwin");
-      const directory =
-        retryDirectory ?? (publish ? targetDirectory : temporaryVolume);
-      if (publish) alternateDirectory = temporaryVolume;
+      destinationExists ??= Boolean(
+        await fs.lstat(target).catch((error) => {
+          if (error.code !== "ENOENT") throw error;
+        }),
+      );
+      if (!destinationExists) {
+        await using handle = await fs.open(target, "wx", mode);
+        const identity = fstatSync(handle.fd, { bigint: true });
+        return await withDownloadCleanup(
+          handle,
+          () => {
+            if (isSameFile(target, identity)) rmSync(target);
+          },
+          async () => {
+            await transferTo(handle, target);
+            if (recursive) await handle.chmod(recursive.mode);
+            if (!isSameFile(target, identity)) {
+              throw new Error(
+                `Copy destination changed during download: ${target}`,
+              );
+            }
+          },
+          true,
+        );
+      }
+
+      const directory = retryDirectory ?? temporaryVolume;
       attemptedDirectories.add(path.resolve(directory));
       mayRetryStaging = true;
       const stagingParent = await fs.realpath(directory);
-      const parent = publish
-        ? await fs.stat(stagingParent, { bigint: true })
-        : undefined;
-      let scratch = publish
-        ? await fs.mkdtemp(path.join(stagingParent, ".cp-"))
-        : undefined;
-      const scratchIdentity = scratch
-        ? lstatSync(scratch, { bigint: true })
-        : undefined;
-      let temporaryPath = scratch
-        ? path.join(scratch, "f")
-        : path.join(
-            stagingParent,
-            ".cp-" + randomBytes(6).toString("base64url"),
-          );
-      const discardDirectory = () => {
-        if (
-          scratch &&
-          scratchIdentity &&
-          isSameFile(scratch, scratchIdentity)
-        ) {
-          try {
-            rmdirSync(scratch);
-          } catch (error) {
-            if (
-              !["ENOENT", "ENOTEMPTY"].includes(
-                (error as NodeJS.ErrnoException).code ?? "",
-              )
-            )
-              throw error;
-          }
-        }
-      };
-      if (
-        scratch &&
-        scratchIdentity &&
-        (scratchIdentity.mode & 0o700n) !== 0o700n
-      ) {
-        try {
-          if (scratchIdentity.mode & 0o2000n) throw privateStageError();
-          await fs.chmod(scratch, 0o700);
-        } catch (error) {
-          discardDirectory();
-          throw error;
-        }
-      }
-      await using stage = await fs
-        .open(temporaryPath, "wx+", publish ? mode : 0o600)
-        .catch((error) => {
-          discardDirectory();
-          throw error;
-        });
+      const temporaryPath = path.join(
+        stagingParent,
+        ".cp-" + randomBytes(6).toString("base64url"),
+      );
+      await using stage = await fs.open(temporaryPath, "wx+", 0o600);
       const identity = fstatSync(stage.fd, { bigint: true });
       const discard = () => {
         if (isSameFile(temporaryPath, identity)) rmSync(temporaryPath);
-        discardDirectory();
       };
       return await withDownloadCleanup(stage, discard, async () => {
         if (process.platform === "darwin") {
-          const inspected = scratch
-            ? [stagingParent, scratch]
-            : [temporaryPath];
-          const { stdout } = await runFile("/bin/ls", ["-ldeb", ...inspected]);
+          const { stdout } = await runFile("/bin/ls", ["-ldeb", temporaryPath]);
           if (/^[ \t]*\d+: /m.test(stdout)) throw privateStageError();
         } else if (process.platform === "win32") {
           await checkWindowsStage(temporaryPath);
         }
-        if (scratch && scratchIdentity) {
-          if (
-            (scratchIdentity.mode & 0o077n) !== 0n ||
-            !isSameFile(scratch, scratchIdentity)
-          ) {
-            throw privateStageError();
-          }
-        } else if (
-          process.platform !== "win32" &&
-          (identity.mode & 0o077n) !== 0n
-        ) {
+        if (process.platform !== "win32" && (identity.mode & 0o077n) !== 0n) {
           throw privateStageError();
         }
         if (!isSameFile(temporaryPath, identity)) throw privateStageError();
-        if (!publish) unlinkSync(temporaryPath);
-        if (sourceError) throw sourceError;
-        await pipeline(
-          content,
-          createWriteStream(temporaryPath, {
-            fd: stage.fd,
-            autoClose: false,
-            // The stage owns the descriptor, including on pipeline errors.
-            fs: { write, writev, close: (_, callback) => callback(null) },
-          }),
-        );
-        transferred = true;
+        unlinkSync(temporaryPath);
+        await transferTo(stage, temporaryPath);
         mayRetryStaging = false;
 
         await recursive?.prepareParent();
-        if (parent) {
-          const current = await fs
-            .stat(targetDirectory, { bigint: true })
-            .catch((error) => {
-              if (error.code !== "ENOENT") throw error;
-            });
-          if (
-            current?.dev === parent.dev &&
-            current.ino === parent.ino &&
-            isSameFile(temporaryPath, identity)
-          ) {
-            if (recursive) await stage.chmod(recursive.mode);
-            try {
-              await fs.link(temporaryPath, target);
-              return;
-            } catch (error) {
-              if (
-                !["EACCES", "ENOENT", "ENOTSUP", "EPERM", "EXDEV"].includes(
-                  (error as NodeJS.ErrnoException).code ?? "",
-                )
-              )
-                throw error;
-            }
-          }
-          if (process.platform === "linux") {
-            const currentPath = await fs
-              .readlink(`/proc/self/fd/${stage.fd}`)
-              .catch(() => temporaryPath);
-            const currentDirectory = path.dirname(currentPath);
-            if (
-              scratchIdentity &&
-              isSameFile(currentDirectory, scratchIdentity)
-            ) {
-              scratch = currentDirectory;
-              temporaryPath = currentPath;
-            }
-          }
-        }
-
         const flags =
           fsConstants.O_WRONLY |
           fsConstants.O_CREAT |
-          (newTarget ? fsConstants.O_EXCL : 0) |
           (recursive ? fsConstants.O_NOFOLLOW : 0);
         await using handle = await fs.open(target, flags, mode);
-        const writeTarget = async () => {
-          const { size } = await stage.stat();
-          await fs.writeFile(handle, stage.createReadStream({ start: 0 }));
-          if ((await handle.stat()).isFile()) await handle.truncate(size);
-          if (recursive) await handle.chmod(recursive.mode);
-        };
-        if (newTarget) {
-          const identity = fstatSync(handle.fd, { bigint: true });
-          await withDownloadCleanup(
-            handle,
-            () => {
-              if (isSameFile(target, identity)) rmSync(target);
-            },
-            writeTarget,
-            true,
-          );
-        } else {
-          await writeTarget();
-        }
+        const { size } = await stage.stat();
+        await fs.writeFile(handle, stage.createReadStream({ start: 0 }));
+        if ((await handle.stat()).isFile()) await handle.truncate(size);
+        if (recursive) await handle.chmod(recursive.mode);
       });
     } catch (error) {
       throw sourceError ?? error;
@@ -697,10 +600,9 @@ async function downloadLocalFile(
     return await download();
   } catch (error) {
     if (!retryable(error)) throw error;
-    const candidates =
-      process.platform === "win32"
-        ? [tmpdir()]
-        : [alternateDirectory, targetDirectory];
+    const candidates = [
+      process.platform === "win32" ? tmpdir() : targetDirectory,
+    ];
     if (process.platform === "darwin") {
       const { stdout } = await runFile("/usr/bin/getconf", [
         "DARWIN_USER_TEMP_DIR",
