@@ -19,7 +19,7 @@ variable "UBUNTU_IMAGE" {
 }
 
 variable "UBUNTU_SNAPSHOT" {
-  default = "20261204T060000Z"
+  default = "20261207T060000Z"
 }
 
 variable "ARCH_IMAGE" {
@@ -67,7 +67,7 @@ variable "AL_PNPM_VERSION" {
 }
 
 variable "UV_VERSION" {
-  default = "0.13.12"
+  default = "0.13.13"
 }
 
 variable "PIP_VERSION" {
@@ -95,7 +95,7 @@ variable "GH_VERSION" {
 }
 
 variable "CLAUDE_CODE_VERSION" {
-  default = "2.1.336"
+  default = "2.1.337"
 }
 
 variable "CODEX_VERSION" {
