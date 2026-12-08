@@ -150,6 +150,11 @@ describe("file commands against a fake sandbox", () => {
 
     await cmd.run(cp, ["-r", local, "sbx:/vercel/sandbox/app", ...scopeArgs]);
     expect(process.exitCode).toBeUndefined();
+    expect(sandbox.writeFiles).toHaveBeenCalledExactlyOnceWith(
+      ["package.json", "run.sh", "src/lib/a.ts"].map((relativePath) =>
+        expect.objectContaining({ localPath: path.join(local, relativePath) }),
+      ),
+    );
     expect(
       await fs.readFile(
         path.join(remoteRoot, "vercel/sandbox/app/src/lib/a.ts"),

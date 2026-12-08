@@ -18,8 +18,6 @@ import {
 
 /** Upload batches of at most this many bytes per request. */
 const UPLOAD_BATCH_BYTES = 32 * 1024 * 1024;
-/** Read at most this many local files at once. */
-const UPLOAD_READ_CONCURRENCY = 8;
 /** Download at most this many files at once. */
 const DOWNLOAD_CONCURRENCY = 8;
 const DESCRIPTOR_PATH = /^\/dev\/(?:fd\/|std(?:in|out|err)$)/;
@@ -247,29 +245,13 @@ async function uploadDirectory(
   let done = 0;
   for (const batch of batchBySize(files, UPLOAD_BATCH_BYTES)) {
     spinner.text = `Uploading ${done}/${entries.length} entries to ${dest.sandboxName}:${dest.path}...`;
-    const largestFile = batch.reduce((largest, file) =>
-      file.size > largest.size ? file : largest,
+    await sandbox.writeFiles(
+      batch.map((file) => ({
+        path: path.posix.join(dest.path, file.rel),
+        localPath: file.abs,
+        mode: file.mode,
+      })),
     );
-    const contents = await mapWithConcurrency(
-      batch,
-      UPLOAD_READ_CONCURRENCY,
-      async (file) => {
-        const entry = {
-          path: path.posix.join(dest.path, file.rel),
-          mode: file.mode,
-        };
-        if (file !== largestFile) {
-          await using handle = await fs.open(file.abs, "r");
-          const buffer = Buffer.allocUnsafe(file.size + 1);
-          const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
-          if (bytesRead === file.size) {
-            return { ...entry, content: buffer.subarray(0, bytesRead) };
-          }
-        }
-        return { ...entry, localPath: file.abs };
-      },
-    );
-    await sandbox.writeFiles(contents);
     done += batch.length;
   }
 
