@@ -1104,7 +1104,11 @@ export class MockServer {
 
     if (op === "write") {
       const extractDir = getHeader(init, "x-cwd") ?? "/";
-      const entries = await extractTarGz(toBuffer(init?.body));
+      const body = init?.body;
+      const bytes = Buffer.isBuffer(body)
+        ? body
+        : Buffer.from(await new Response(body).arrayBuffer());
+      const entries = await extractTarGz(bytes);
       for (const entry of entries) {
         const abs = fs.resolvePath(extractDir, entry.name);
         const dir = abs.slice(0, abs.lastIndexOf("/")) || "/";
@@ -1231,13 +1235,6 @@ function readJson<T = Record<string, unknown>>(init?: RequestInit): T {
   const body = init?.body;
   if (body == null || body === "") return {} as T;
   return JSON.parse(typeof body === "string" ? body : String(body)) as T;
-}
-
-function toBuffer(body: unknown): Buffer {
-  if (Buffer.isBuffer(body)) return body;
-  if (body instanceof Uint8Array) return Buffer.from(body);
-  if (typeof body === "string") return Buffer.from(body);
-  return Buffer.from([]);
 }
 
 function getHeader(

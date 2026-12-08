@@ -10,6 +10,7 @@ import { APIError } from "./api-client/api-error.js";
 import { type Credentials, getCredentials } from "./utils/get-credentials.js";
 import { getPrivateParams, type WithPrivate } from "./utils/types.js";
 import type {
+  SandboxFileWrite,
   SingleTagFilter,
   WithFetchOptions,
 } from "./api-client/api-client.js";
@@ -1346,7 +1347,7 @@ export class Sandbox implements ExecutionContext {
    * Defaults to writing to /vercel/sandbox unless an absolute path is specified.
    * Writes files using the sandbox's default user.
    *
-   * @param files - Array of files with path, content, and optional mode (permissions)
+   * @param files - Files with a sandbox path, content or a local regular file path, and optional permissions.
    * @param opts - Optional parameters.
    * @param opts.signal - An AbortSignal to cancel the operation.
    * @returns A promise that resolves when the files are written
@@ -1358,11 +1359,7 @@ export class Sandbox implements ExecutionContext {
    * ]);
    */
   async writeFiles(
-    files: {
-      path: string;
-      content: string | Uint8Array;
-      mode?: number;
-    }[],
+    files: SandboxFileWrite[],
     opts?: { signal?: AbortSignal },
   ) {
     "use step";
