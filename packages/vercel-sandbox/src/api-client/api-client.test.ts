@@ -1931,6 +1931,59 @@ describe("APIClient", () => {
       });
     });
 
+    describe("when the outcome of the request is unknown", () => {
+      it("does not repeat the request after a server error", async () => {
+        mockFetch.mockImplementation(
+          async () =>
+            new Response(JSON.stringify({ error: { code: "internal" } }), {
+              status: 500,
+              headers: { "content-type": "application/json" },
+            }),
+        );
+
+        await expect(
+          client.createSandbox({ projectId: "proj_123" }),
+        ).rejects.toBeInstanceOf(APIError);
+        expect(mockFetch).toHaveBeenCalledTimes(1);
+      });
+
+      it("does not repeat the request after a network error", async () => {
+        mockFetch.mockRejectedValue(new TypeError("fetch failed"));
+
+        await expect(
+          client.createSandbox({ projectId: "proj_123" }),
+        ).rejects.toThrow("fetch failed");
+        expect(mockFetch).toHaveBeenCalledTimes(1);
+      });
+
+      it("repeats a rate limited request, which created nothing", async () => {
+        vi.useFakeTimers();
+        try {
+          mockFetch
+            .mockResolvedValueOnce(
+              new Response(
+                JSON.stringify({ error: { code: "rate_limited" } }),
+                {
+                  status: 429,
+                  headers: { "content-type": "application/json" },
+                },
+              ),
+            )
+            .mockResolvedValueOnce(sandboxResponse());
+
+          const result = client.createSandbox({ projectId: "proj_123" });
+          await vi.runAllTimersAsync();
+
+          await expect(result).resolves.toMatchObject({
+            json: { session: { id: "sbx_123" } },
+          });
+          expect(mockFetch).toHaveBeenCalledTimes(2);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+    });
+
     it("forwards expiryNotificationLeadTime in the request body", async () => {
       mockFetch.mockResolvedValue(sandboxResponse());
 
@@ -2085,6 +2138,68 @@ describe("APIClient", () => {
         teamId: "team_123",
         token: "1234",
         fetch: mockFetch,
+      });
+    });
+
+    describe("when the outcome of the request is unknown", () => {
+      it("does not repeat the request after a server error", async () => {
+        mockFetch.mockImplementation(
+          async () =>
+            new Response(JSON.stringify({ error: { code: "internal" } }), {
+              status: 500,
+              headers: { "content-type": "application/json" },
+            }),
+        );
+
+        await expect(
+          client.forkSandbox({
+            projectId: "proj_123",
+            sourceSandbox: "my-sandbox",
+          }),
+        ).rejects.toBeInstanceOf(APIError);
+        expect(mockFetch).toHaveBeenCalledTimes(1);
+      });
+
+      it("does not repeat the request after a network error", async () => {
+        mockFetch.mockRejectedValue(new TypeError("fetch failed"));
+
+        await expect(
+          client.forkSandbox({
+            projectId: "proj_123",
+            sourceSandbox: "my-sandbox",
+          }),
+        ).rejects.toThrow("fetch failed");
+        expect(mockFetch).toHaveBeenCalledTimes(1);
+      });
+
+      it("repeats a rate limited request, which created nothing", async () => {
+        vi.useFakeTimers();
+        try {
+          mockFetch
+            .mockResolvedValueOnce(
+              new Response(
+                JSON.stringify({ error: { code: "rate_limited" } }),
+                {
+                  status: 429,
+                  headers: { "content-type": "application/json" },
+                },
+              ),
+            )
+            .mockResolvedValueOnce(sandboxResponse());
+
+          const result = client.forkSandbox({
+            projectId: "proj_123",
+            sourceSandbox: "my-sandbox",
+          });
+          await vi.runAllTimersAsync();
+
+          await expect(result).resolves.toMatchObject({
+            json: { session: { id: "sbx_123" } },
+          });
+          expect(mockFetch).toHaveBeenCalledTimes(2);
+        } finally {
+          vi.useRealTimers();
+        }
       });
     });
 
