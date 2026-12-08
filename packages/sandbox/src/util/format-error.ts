@@ -33,18 +33,6 @@ const CREDENTIALS_HINTS = new Map([
 ]);
 
 /**
- * The API's messages for a project that is not opted in to managed GitHub
- * credentials. It answers them with the general `bad_request` code, so the
- * message is all that tells them apart from other invalid requests.
- */
-const CREDENTIALS_NOT_ENABLED_MESSAGES = new Set([
-  "Managed Git credentials are not enabled for this project.",
-  "Managed GitHub API credentials are not enabled for this project.",
-]);
-const CREDENTIALS_NOT_ENABLED_HINT =
-  "contact Vercel Support at https://vercel.com/help to have this project opted in.";
-
-/**
  * Formats an {@link APIError} into a {@link StyledError} with the pretty
  * multi-line layout used across the CLI.
  */
@@ -84,11 +72,9 @@ export async function formatApiError(
       `├▶ ${chalk.bold("hint:")} run ${chalk.cyan("sandbox ls --all")} to see the sandboxes in this project.`,
     );
   }
-  const credentialsHint =
-    CREDENTIALS_HINTS.get(parsedError.data?.error.code ?? "") ??
-    (CREDENTIALS_NOT_ENABLED_MESSAGES.has(message)
-      ? CREDENTIALS_NOT_ENABLED_HINT
-      : undefined);
+  const credentialsHint = CREDENTIALS_HINTS.get(
+    parsedError.data?.error.code ?? "",
+  );
   if (credentialsHint) {
     lines.push(`├▶ ${chalk.bold("hint:")} ${credentialsHint}`);
   }

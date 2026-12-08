@@ -147,24 +147,6 @@ describe("formatApiError", () => {
   );
 
   it.each([
-    "Managed Git credentials are not enabled for this project.",
-    "Managed GitHub API credentials are not enabled for this project.",
-  ])(
-    "says to contact Vercel Support when the API answers: %s",
-    async (message) => {
-      const styled = await formatApiError(
-        makeApiError(400, { error: { code: "bad_request", message } }),
-      );
-      const lines = stripVTControlCharacters(styled.message).split("\n");
-      expect(lines[0]).toBe(message);
-      expect(lines).toContain(
-        "├▶ hint: contact Vercel Support at https://vercel.com/help to have this project opted in.",
-      );
-      expect(lines.at(-1)).toMatch(/^╰▶ hint: the full response buffer/);
-    },
-  );
-
-  it.each([
     ["an error code without a hint", { code: "bad_request", message: "nope" }],
     [
       "an error code that names an object member",
