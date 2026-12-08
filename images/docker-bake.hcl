@@ -19,11 +19,11 @@ variable "UBUNTU_IMAGE" {
 }
 
 variable "UBUNTU_SNAPSHOT" {
-  default = "20261207T060000Z"
+  default = "20261208T060000Z"
 }
 
 variable "ARCH_IMAGE" {
-  default = "archlinux:base-20261129.0.632636@sha256:2c5ac1ad1892a11f26b77c0de62d15556ab4b11e97c166db9706f13e35ab77a7"
+  default = "archlinux:base-20261206.0.635019@sha256:7ce4d7b3fadf988721f261c0905557907eaa30f6edc3ada279b0515cdfe567bc"
 }
 
 variable "AMAZONLINUX_IMAGE" {
@@ -95,7 +95,7 @@ variable "GH_VERSION" {
 }
 
 variable "CLAUDE_CODE_VERSION" {
-  default = "2.1.337"
+  default = "2.1.339"
 }
 
 variable "CODEX_VERSION" {
