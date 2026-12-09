@@ -37,9 +37,9 @@ variable "BUN_IMAGE" {
 variable "NODE_VERSIONS" {
   type = map(string)
   default = {
-    "22" = "22.23.5"
-    "24" = "24.23.0"
-    "26" = "26.14.0"
+    "22" = "22.24.0"
+    "24" = "24.24.0"
+    "26" = "26.15.0"
   }
 }
 
