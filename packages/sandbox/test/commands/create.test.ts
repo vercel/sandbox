@@ -4,7 +4,10 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const { mockCreate } = vi.hoisted(() => ({ mockCreate: vi.fn() }));
+const { mockCreate, mockInferGithubRepository } = vi.hoisted(() => ({
+  mockCreate: vi.fn(),
+  mockInferGithubRepository: vi.fn(),
+}));
 
 vi.mock("../../src/client", () => ({
   sandboxClient: {
@@ -25,6 +28,10 @@ vi.mock("../../src/commands/login", () => ({
   login: { handler: vi.fn() },
 }));
 
+vi.mock("../../src/util/github-repository", () => ({
+  inferGithubRepository: mockInferGithubRepository,
+}));
+
 describe("create command", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -33,6 +40,7 @@ describe("create command", () => {
       interactivePort: 8443,
       routes: [],
     });
+    mockInferGithubRepository.mockResolvedValue({ repository: "acme/local" });
     process.env.VERCEL_AUTH_TOKEN = "tok";
   });
 
@@ -101,6 +109,35 @@ describe("create command", () => {
       ]),
     ).rejects.toThrow("--architecture cannot be used with --snapshot.");
     expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  test("--credentials=github requests the default access to the local repository", async () => {
+    const { create } = await import("../../src/commands/create.ts");
+    await cmd.run(create, [
+      "--credentials=github",
+      "--scope=team",
+      "--project=proj",
+      "--silent",
+    ]);
+
+    expect(mockCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        credentials: {
+          github: [
+            {
+              repositories: ["acme/local"],
+              actions: [
+                "github:issues:read",
+                "github:issues:comment",
+                "github:pull-request:create",
+                "git:write",
+              ],
+            },
+          ],
+        },
+        source: { type: "git", url: "https://github.com/acme/local.git" },
+      }),
+    );
   });
 
   test("requests GitHub credentials and clones the repository", async () => {

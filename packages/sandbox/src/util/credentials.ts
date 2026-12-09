@@ -5,33 +5,45 @@ import {
   type CredentialsArgs,
 } from "../args/credentials";
 import { fail } from "./fail";
+import {
+  inferGithubRepository,
+  type InferredGithubRepository,
+} from "./github-repository";
 
 export interface CredentialsRequest {
   credentials?: SandboxCredentials;
-  /** The repository to clone, when one option names a single repository. */
+  /** The repository to clone, when the options name a single repository. */
   source?: { type: "git"; url: string };
 }
 
 /**
  * Turns the credentials options into the creation request fields they stand
- * for. A request for nothing leaves both fields absent.
+ * for. A request for nothing leaves every field absent.
+ *
+ * `github` in --credentials asks for GitHub access to the repository of the
+ * current directory, and each --credentials-github-* option replaces one part
+ * of that request. Without `github`, those options have nothing to change.
  */
-export function buildCredentials(args: CredentialsArgs): CredentialsRequest {
+export async function buildCredentials(
+  args: CredentialsArgs,
+  inferRepository: () => Promise<InferredGithubRepository> = inferGithubRepository,
+): Promise<CredentialsRequest> {
   const {
     credentials: providers,
-    credentialsGithubRepository: repository,
+    credentialsGithubRepository,
     credentialsGithubActions: actions,
     credentialsGithubActAs: actAs,
     credentialsFile,
   } = args;
+  const githubOptions = [
+    credentialsGithubRepository !== undefined &&
+      "--credentials-github-repository",
+    actions !== undefined && "--credentials-github-actions",
+    actAs !== undefined && "--credentials-github-act-as",
+  ].filter((option) => option !== false);
 
   if (credentialsFile !== undefined) {
-    if (
-      providers !== undefined ||
-      repository !== undefined ||
-      actions !== undefined ||
-      actAs !== undefined
-    ) {
+    if (providers !== undefined || githubOptions.length > 0) {
       fail(
         "Cannot combine --credentials-file with other credentials options.",
         "Put the whole request in the file. It replaces --credentials, --credentials-github-repository, --credentials-github-actions, and --credentials-github-act-as.",
@@ -43,41 +55,37 @@ export function buildCredentials(args: CredentialsArgs): CredentialsRequest {
   const npm = providers?.includes("npm") ? { npm: true as const } : undefined;
 
   if (!providers?.includes("github")) {
-    const orphan =
-      repository !== undefined
-        ? "--credentials-github-repository"
-        : actions !== undefined
-          ? "--credentials-github-actions"
-          : actAs !== undefined
-            ? "--credentials-github-act-as"
-            : undefined;
-    if (orphan !== undefined) {
+    if (githubOptions.length > 0) {
       fail(
-        `${orphan} needs github in --credentials.`,
+        `${githubOptions[0]} needs github in --credentials.`,
         "Add --credentials=github. The --credentials-github-* options change what it requests.",
       );
     }
     return npm ? { credentials: npm } : {};
   }
-  if (repository === undefined) {
-    fail(
-      "--credentials=github needs a repository.",
-      "Add --credentials-github-repository OWNER/REPOSITORY.",
-    );
+
+  if (credentialsGithubRepository !== undefined) {
+    checkGithubRepository(credentialsGithubRepository);
   }
-  checkGithubRepository(repository);
+  let repository = credentialsGithubRepository;
+  if (repository === undefined) {
+    const inferred = await inferRepository();
+    if (inferred.repository === undefined) {
+      fail(
+        `Cannot find a GitHub repository in the current directory: ${inferred.reason}.`,
+        "Add --credentials-github-repository OWNER/REPOSITORY.",
+      );
+    }
+    repository = inferred.repository;
+  }
+  const grant = {
+    repositories: [repository],
+    actions: actions ?? [...DEFAULT_GITHUB_ACTIONS],
+    ...(actAs !== undefined && { actAs }),
+  };
 
   return {
-    credentials: {
-      ...npm,
-      github: [
-        {
-          repositories: [repository],
-          actions: actions ?? [...DEFAULT_GITHUB_ACTIONS],
-          ...(actAs !== undefined && { actAs }),
-        },
-      ],
-    },
+    credentials: { ...npm, github: [grant] },
     source: { type: "git", url: `https://github.com/${repository}.git` },
   };
 }
