@@ -262,6 +262,10 @@ Examples:
 – Create a sandbox that can install your team's private npm packages
 
   $ sandbox create --credentials=npm
+
+– Create a sandbox and open fx with AI Gateway credentials
+
+  $ sandbox create --credentials=ai-gateway fx
 ```
 
 ## `sandbox sh`

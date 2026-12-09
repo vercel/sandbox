@@ -115,6 +115,10 @@ export const create = cmd.command({
         "Create a sandbox that can install your team's private npm packages",
       command: `sandbox create --credentials=npm`,
     },
+    {
+      description: "Create a sandbox and open fx with AI Gateway credentials",
+      command: `sandbox create --credentials=ai-gateway fx`,
+    },
   ],
   async handler(input) {
     const {
