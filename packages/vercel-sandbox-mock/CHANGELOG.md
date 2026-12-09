@@ -1,5 +1,14 @@
 # @vercel/sandbox-mock
 
+## 5.3.0
+
+### Patch Changes
+
+- Stream file uploads in `sandbox cp` to reduce memory use and support streamed uploads in the sandbox mock. ([#549](https://github.com/vercel/sandbox/pull/549))
+
+- Updated dependencies [[`04c2f225ba4daaeac70f535baefc253277021044`](https://github.com/vercel/sandbox/commit/04c2f225ba4daaeac70f535baefc253277021044), [`83a53f4a2537b3b8afcda1742b2883a0e24d234e`](https://github.com/vercel/sandbox/commit/83a53f4a2537b3b8afcda1742b2883a0e24d234e), [`c5a61f02715e299a5c742f49050ce35cb560b529`](https://github.com/vercel/sandbox/commit/c5a61f02715e299a5c742f49050ce35cb560b529), [`83a53f4a2537b3b8afcda1742b2883a0e24d234e`](https://github.com/vercel/sandbox/commit/83a53f4a2537b3b8afcda1742b2883a0e24d234e)]:
+  - @vercel/sandbox@5.3.0
+
 ## 5.2.0
 
 ### Minor Changes

@@ -1,5 +1,19 @@
 # @vercel/sandbox
 
+## 5.3.0
+
+### Minor Changes
+
+- Add `credentials: { aiGateway: true }` to `Sandbox.create` and `--credentials=ai-gateway` to `create`, `run`, and `sh`, so code in a sandbox can call Vercel AI Gateway as the sandbox's project with no API key inside the sandbox. ([#539](https://github.com/vercel/sandbox/pull/539))
+
+- Add `sandbox.credentials`, the Vercel managed credentials a sandbox has configured, and show them as a "Credentials" row in `sandbox config list`. ([#560](https://github.com/vercel/sandbox/pull/560))
+
+- Stream file uploads in `sandbox cp` to reduce memory use and support streamed uploads in the sandbox mock. ([#549](https://github.com/vercel/sandbox/pull/549))
+
+### Patch Changes
+
+- Stop upload compression when the caller cancels and preserve the original cancellation error. Close discarded responses before retrying buffered uploads. ([#549](https://github.com/vercel/sandbox/pull/549))
+
 ## 5.2.0
 
 ### Minor Changes

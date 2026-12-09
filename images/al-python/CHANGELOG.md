@@ -1,5 +1,11 @@
 # sandbox-image-al-python
 
+## 1.0.4
+
+### Patch Changes
+
+- Refresh the Ubuntu package snapshot to 20261207T060000Z, uv to 0.13.13, and Claude Code to 2.1.337 in the managed images that use them. ([#547](https://github.com/vercel/sandbox/pull/547))
+
 ## 1.0.3
 
 ### Patch Changes
