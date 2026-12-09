@@ -27,6 +27,9 @@ sandbox --help # View all commands
 
 Learn more about the CLI in the [documentation](https://vercel.com/docs/vercel-sandbox/cli-reference).
 
+To give a sandbox access to private services, such as your npm registry, see
+[Sandbox Credentials](https://vercel.com/docs/sandbox/concepts/credentials).
+
 ### Agents
 
 ```bash
