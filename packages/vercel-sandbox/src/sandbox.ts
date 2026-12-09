@@ -211,6 +211,11 @@ export interface SandboxCredentials {
    * Let the sandbox install your team's private npm packages.
    */
   npm?: true;
+  /**
+   * Let code in the sandbox call Vercel AI Gateway as the sandbox's project,
+   * with no API key inside the sandbox.
+   */
+  aiGateway?: true;
 }
 
 export type SandboxMountMode = "read-write" | "snapshot";
