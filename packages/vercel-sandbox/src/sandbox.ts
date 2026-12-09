@@ -651,6 +651,14 @@ export class Sandbox implements ExecutionContext {
   }
 
   /**
+   * The Vercel managed credentials the sandbox has configured. Undefined when
+   * it has none.
+   */
+  public get credentials(): SandboxMetaData["credentials"] {
+    return this.sandbox.credentials;
+  }
+
+  /**
    * The default network policy of this sandbox.
    */
   public get networkPolicy(): NetworkPolicy | undefined {
