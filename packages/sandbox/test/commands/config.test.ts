@@ -220,6 +220,26 @@ describe("config command", () => {
     log.mockRestore();
   });
 
+  test("list prints the managed credentials under their --credentials names", async () => {
+    mockGet.mockResolvedValue(
+      fakeSandbox({
+        credentials: { npm: true, aiGateway: true, github: true },
+      }),
+    );
+    using log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const { config } = await import("../../src/commands/config.ts");
+    await cmd.run(config, [
+      "list",
+      "my-sandbox",
+      "--scope=team",
+      "--project=proj",
+    ]);
+
+    expect(stripVTControlCharacters(log.mock.calls.flat().join("\n"))).toMatch(
+      /Credentials\s+npm, ai-gateway, github/,
+    );
+  });
+
   test("list prints the drive snapshot name", async () => {
     mockGet.mockResolvedValue(
       fakeSandbox({
