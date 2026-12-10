@@ -1,5 +1,11 @@
 # sandbox-image-al-node
 
+## 1.0.6
+
+### Patch Changes
+
+- Update Node.js images to the December 2026 security releases. ([#557](https://github.com/vercel/sandbox/pull/557))
+
 ## 1.0.5
 
 ### Patch Changes
