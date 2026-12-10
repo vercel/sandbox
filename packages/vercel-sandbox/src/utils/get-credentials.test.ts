@@ -40,6 +40,53 @@ test.each(["VERCEL_ORG_ID", "VERCEL_TEAM_ID"])(
   },
 );
 
+test.each(["VERCEL_ORG_ID", "VERCEL_TEAM_ID"])(
+  "uses VERCEL_TOKEN, %s and VERCEL_PROJECT_ID in interactive terminals without prompting",
+  async (teamVariable) => {
+    vi.spyOn(devCredentials, "shouldPromptForCredentials").mockReturnValue(true);
+    const generateSpy = vi
+      .spyOn(devCredentials, "cachedGenerateCredentials")
+      .mockResolvedValue({
+        token: "stored-global-token",
+        teamId: "team_stored",
+        projectId: "prj_stored",
+      });
+
+    process.env.VERCEL_TOKEN = "env-token";
+    process.env[teamVariable] = "team_env";
+    process.env.VERCEL_PROJECT_ID = "prj_env";
+    await expect(getCredentials()).resolves.toEqual({
+      token: "env-token",
+      teamId: "team_env",
+      projectId: "prj_env",
+    });
+    expect(generateSpy).not.toHaveBeenCalled();
+  },
+);
+
+test("uses VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID with custom baseUrl in interactive terminals", async () => {
+  vi.spyOn(devCredentials, "shouldPromptForCredentials").mockReturnValue(true);
+  const generateSpy = vi
+    .spyOn(devCredentials, "cachedGenerateCredentials")
+    .mockResolvedValue({
+      token: "stored-global-token",
+      teamId: "team_stored",
+      projectId: "prj_stored",
+    });
+
+  process.env.VERCEL_SANDBOX_API_URL = "http://127.0.0.1:4567";
+  process.env.VERCEL_TOKEN = "local-daemon-token";
+  process.env.VERCEL_ORG_ID = "team_local";
+  process.env.VERCEL_PROJECT_ID = "prj_local";
+
+  await expect(getCredentials()).resolves.toEqual({
+    token: "local-daemon-token",
+    teamId: "team_local",
+    projectId: "prj_local",
+  });
+  expect(generateSpy).not.toHaveBeenCalled();
+});
+
 test("explains how to set up oidc in local", async () => {
   delete process.env.VERCEL_URL;
   await expect(getCredentials()).rejects.toThrowError(LocalOidcContextError);
