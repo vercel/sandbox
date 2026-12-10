@@ -1,5 +1,6 @@
 import {
   BaseClient,
+  isCustomBaseUrl,
   parseOrThrow,
   resolveBaseUrl,
   type Parsed,
@@ -156,7 +157,10 @@ export interface WithFetchOptions {
   /**
    * Base URL for Sandbox API requests (for example, a local sandbox daemon or
    * reverse proxy). Defaults to `process.env.VERCEL_SANDBOX_API_URL` when set,
-   * otherwise `"https://api.vercel.com"`.
+   * otherwise `"https://api.vercel.com"`. When targeting a custom origin and no
+   * explicit credentials are provided, `process.env.VERCEL_SANDBOX_API_TOKEN`
+   * can supply the endpoint's bearer token without affecting Vercel OIDC or
+   * `VERCEL_TOKEN`.
    */
   baseUrl?: string;
   fetch?: typeof globalThis.fetch;
@@ -183,9 +187,10 @@ export class APIClient extends BaseClient {
     fetch?: typeof globalThis.fetch;
     getAuthHeaders?: AuthHeadersProvider;
   }) {
+    const resolvedBaseUrl = resolveBaseUrl(params.baseUrl);
     super({
       // Call the API host directly: `vercel.com/api` adds an extra edge hop.
-      baseUrl: resolveBaseUrl(params.baseUrl),
+      baseUrl: resolvedBaseUrl,
       token: params.token,
       debug: false,
       fetch: params.fetch,
@@ -196,10 +201,17 @@ export class APIClient extends BaseClient {
     this.isJwtToken = false;
 
     // An OIDC token is refreshed before each request, which doesn't apply
-    // when `getAuthHeaders` authenticates instead.
-    const claims = params.getAuthHeaders
-      ? null
-      : decodeUnverifiedToken(params.token);
+    // when `getAuthHeaders` or a custom-endpoint `VERCEL_SANDBOX_API_TOKEN`
+    // authenticates instead.
+    const envApiToken = process.env.VERCEL_SANDBOX_API_TOKEN?.trim();
+    const isCustomApiToken =
+      isCustomBaseUrl(resolvedBaseUrl) &&
+      Boolean(envApiToken) &&
+      params.token === envApiToken;
+    const claims =
+      params.getAuthHeaders || isCustomApiToken
+        ? null
+        : decodeUnverifiedToken(params.token);
     if (claims) {
       this.isJwtToken = true;
       this.projectId = claims.project_id;
@@ -268,7 +280,7 @@ export class APIClient extends BaseClient {
 
     return super.request(path, {
       ...params,
-      query: { teamId: this.teamId, ...params?.query },
+      query: { teamId: this.teamId || undefined, ...params?.query },
       headers: {
         "content-type": "application/json",
         "user-agent": `vercel/sandbox/${VERSION}${agentSuffix} (Node.js/${process.version}; ${os.platform()}/${os.arch()})`,
@@ -339,7 +351,7 @@ export class APIClient extends BaseClient {
       await this.request("/v3/sandboxes", {
         method: "POST",
         body: JSON.stringify({
-          projectId: params.projectId,
+          projectId: params.projectId || undefined,
           ports: params.ports,
           source: params.source,
           timeout: params.timeout,
@@ -402,7 +414,7 @@ export class APIClient extends BaseClient {
         `/v2/sandboxes/${encodeURIComponent(params.sourceSandbox)}/fork`,
         {
           method: "POST",
-          query: { projectId: params.projectId },
+          query: { projectId: params.projectId || undefined },
           body: JSON.stringify({
             name: params.name,
             ports: params.ports,
@@ -732,7 +744,7 @@ export class APIClient extends BaseClient {
       SessionsResponse,
       await this.request(`/v2/sandboxes/sessions`, {
         query: {
-          project: params.projectId,
+          project: params.projectId || undefined,
           name: params.name,
           limit: params.limit,
           cursor: params.cursor,
@@ -773,7 +785,7 @@ export class APIClient extends BaseClient {
       SnapshotsResponse,
       await this.request(`/v2/sandboxes/snapshots`, {
         query: {
-          project: params.projectId,
+          project: params.projectId || undefined,
           name: params.name,
           limit: params.limit,
           cursor: params.cursor,
@@ -808,7 +820,7 @@ export class APIClient extends BaseClient {
       SnapshotTreeResponse,
       await this.request(`/v2/sandboxes/snapshots/tree`, {
         query: {
-          project: params.projectId,
+          project: params.projectId || undefined,
           snapshotId: params.snapshotId,
           limit: params.limit,
           sortOrder: params.sortOrder,
@@ -1190,7 +1202,7 @@ export class APIClient extends BaseClient {
   ) {
     const privateParams = getPrivateParams(params);
     const query: Record<string, string | undefined> = {
-      projectId: params.projectId,
+      projectId: params.projectId || undefined,
       ...privateParams,
     };
     if (params.resume !== undefined) {
@@ -1224,7 +1236,7 @@ export class APIClient extends BaseClient {
       SandboxesPaginationResponse,
       await this.request(`/v2/sandboxes`, {
         query: {
-          project: params.projectId,
+          project: params.projectId || undefined,
           limit: params.limit,
           sortBy: params.sortBy,
           sortOrder: params.sortOrder,
@@ -1269,7 +1281,7 @@ export class APIClient extends BaseClient {
       await this.request(`/v2/sandboxes/${encodeURIComponent(params.name)}`, {
         method: "PATCH",
         query: {
-          projectId: params.projectId,
+          projectId: params.projectId || undefined,
         },
         body: JSON.stringify({
           persistent: params.persistent,
@@ -1306,7 +1318,7 @@ export class APIClient extends BaseClient {
       await this.request(`/v2/sandboxes/${encodeURIComponent(params.name)}`, {
         method: "DELETE",
         query: {
-          projectId: params.projectId,
+          projectId: params.projectId || undefined,
           deleteOrphanSnapshots: params.deleteOrphanSnapshots
             ? "true"
             : undefined,
