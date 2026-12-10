@@ -1,7 +1,7 @@
 import {
   BaseClient,
   parseOrThrow,
-  stripTrailingSlashes,
+  resolveBaseUrl,
   type Parsed,
   type RequestParams,
 } from "./base-client.js";
@@ -150,42 +150,6 @@ function decodeUnverifiedToken(token: string): Claims | null {
   } catch {
     return null;
   }
-}
-
-const DEFAULT_BASE_URL = "https://api.vercel.com";
-
-function resolveBaseUrl(baseUrl?: string): string {
-  const raw =
-    baseUrl !== undefined
-      ? baseUrl
-      : process.env.VERCEL_SANDBOX_API_URL?.trim() || undefined;
-  if (raw === undefined) {
-    return DEFAULT_BASE_URL;
-  }
-
-  const trimmed = raw.trim();
-  let parsed: URL;
-  try {
-    parsed = new URL(trimmed);
-  } catch {
-    throw new Error(`Invalid baseUrl: "${raw}"`);
-  }
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    throw new Error(
-      `Invalid baseUrl "${raw}": protocol must be http: or https:`,
-    );
-  }
-  if (parsed.username || parsed.password) {
-    throw new Error(
-      `Invalid baseUrl "${raw}": embedded credentials are not allowed`,
-    );
-  }
-  if (parsed.search || parsed.hash) {
-    throw new Error(
-      `Invalid baseUrl "${raw}": query strings and hash fragments are not allowed`,
-    );
-  }
-  return stripTrailingSlashes(trimmed);
 }
 
 export interface WithFetchOptions {

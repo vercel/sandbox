@@ -6,6 +6,7 @@ import {
   shouldPromptForCredentials,
 } from "./dev-credentials.js";
 import { getEnvironmentCredentials } from "../auth/environment.js";
+import { isCustomBaseUrl, resolveBaseUrl } from "../api-client/base-client.js";
 
 export interface Credentials {
   /**
@@ -60,7 +61,10 @@ export class VercelOidcContextError extends Error {
 async function getVercelToken(opts: {
   teamId?: string;
   projectId?: string;
+  baseUrl?: string;
 }): Promise<Credentials> {
+  const resolvedBaseUrl = resolveBaseUrl(opts.baseUrl);
+  const customBaseUrl = isCustomBaseUrl(resolvedBaseUrl);
   try {
     const token = await getVercelOidcToken({
       team: opts.teamId,
@@ -78,6 +82,11 @@ async function getVercelToken(opts: {
       } else {
         throw new LocalOidcContextError(error);
       }
+    }
+    if (customBaseUrl) {
+      throw new Error(
+        `Cannot use stored Vercel CLI credentials or interactive login with custom baseUrl "${resolvedBaseUrl}". Provide explicit credentials or set VERCEL_OIDC_TOKEN.`,
+      );
     }
     return await cachedGenerateCredentials(opts);
   }
@@ -116,6 +125,13 @@ export async function getCredentials(params?: unknown): Promise<Credentials> {
       "projectId" in params &&
       typeof params.projectId === "string"
         ? params.projectId
+        : undefined,
+    baseUrl:
+      params &&
+      typeof params === "object" &&
+      "baseUrl" in params &&
+      typeof params.baseUrl === "string"
+        ? params.baseUrl
         : undefined,
   });
 
