@@ -155,7 +155,7 @@ export interface BaseCreateSandboxParams {
   /**
    * Enable or disable automatic restore of the filesystem between sessions.
    */
-  persistent?: boolean | "processes";
+  persistent?: boolean;
   /**
    * Vercel managed credentials injected into the sandbox network policy.
    *
@@ -1820,7 +1820,7 @@ export class Sandbox implements ExecutionContext {
    */
   async update(
     params: WithPrivate<{
-      persistent?: boolean | "processes";
+      persistent?: boolean;
       resources?: { vcpus?: number };
       timeout?: number;
       networkPolicy?: NetworkPolicy;

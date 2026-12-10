@@ -69,7 +69,7 @@ interface CreateBody {
   resources?: { vcpus?: number };
   runtime?: string;
   image?: string;
-  persistent?: boolean | "processes";
+  persistent?: boolean;
   networkPolicy?: unknown;
   networkId?: string;
   env?: Record<string, string>;
@@ -403,8 +403,7 @@ export class MockServer {
 
     const record: SandboxRecord = {
       name,
-      persistent:
-        body.persistent === undefined ? false : body.persistent !== false,
+      persistent: body.persistent ?? false,
       region,
       failoverRegions: body.failoverRegions,
       vcpus: body.resources?.vcpus ?? 2,
@@ -477,10 +476,7 @@ export class MockServer {
     // Copy the source's config; any body field overrides the copied value.
     const record: SandboxRecord = {
       name,
-      persistent:
-        body.persistent === undefined
-          ? source.persistent
-          : body.persistent !== false,
+      persistent: body.persistent ?? source.persistent,
       region,
       failoverRegions,
       vcpus: body.resources?.vcpus ?? source.vcpus,
@@ -604,9 +600,7 @@ export class MockServer {
     if (body.failoverRegions !== undefined)
       record.failoverRegions = body.failoverRegions;
 
-    if (body.persistent !== undefined) {
-      record.persistent = body.persistent !== false;
-    }
+    if (body.persistent !== undefined) record.persistent = body.persistent;
     if (body.resources?.vcpus !== undefined) {
       record.vcpus = body.resources.vcpus;
       session.vcpus = body.resources.vcpus;

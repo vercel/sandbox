@@ -307,7 +307,7 @@ export class APIClient extends BaseClient {
         | { type: "snapshot"; snapshotId: string };
       timeout?: number;
       resources?: { vcpus: number };
-      persistent?: boolean | "processes";
+      persistent?: boolean;
       image?: string;
       architecture?: SandboxArchitecture;
       networkPolicy?: NetworkPolicy;
@@ -371,7 +371,7 @@ export class APIClient extends BaseClient {
       ports?: number[];
       timeout?: number;
       resources?: { vcpus: number };
-      persistent?: boolean | "processes";
+      persistent?: boolean;
       image?: string;
       networkPolicy?: NetworkPolicy;
       networkId?: string;
@@ -1213,7 +1213,7 @@ export class APIClient extends BaseClient {
     params: WithPrivate<{
       name: string;
       projectId: string;
-      persistent?: boolean | "processes";
+      persistent?: boolean;
       resources?: { vcpus?: number; memory?: number };
       timeout?: number;
       networkPolicy?: NetworkPolicy;
