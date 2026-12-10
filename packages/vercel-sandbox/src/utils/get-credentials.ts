@@ -85,7 +85,7 @@ async function getVercelToken(opts: {
     }
     if (customBaseUrl) {
       throw new Error(
-        `Cannot use stored Vercel CLI credentials or interactive login with custom baseUrl "${resolvedBaseUrl}". Provide explicit credentials or set VERCEL_OIDC_TOKEN.`,
+        `Cannot use stored Vercel CLI credentials or interactive login with custom baseUrl "${resolvedBaseUrl}". Provide explicit credentials, or set VERCEL_SANDBOX_API_TOKEN or VERCEL_OIDC_TOKEN.`,
       );
     }
     return await cachedGenerateCredentials(opts);
@@ -94,11 +94,13 @@ async function getVercelToken(opts: {
 
 /**
  * Allow to get credentials to access the Vercel API. Credentials can be
- * provided in three different ways:
+ * provided in four different ways:
  *
  * 1. By passing an object with the `teamId`, `token`, and `projectId` properties.
- * 2. By using an environment variable VERCEL_OIDC_TOKEN.
- * 3. Where the SDK can't prompt for a login, such as in CI, by using the
+ * 2. When targeting a custom API endpoint (`baseUrl` or `VERCEL_SANDBOX_API_URL`
+ *    outside Vercel's API origins), by setting `VERCEL_SANDBOX_API_TOKEN`.
+ * 3. By using an environment variable VERCEL_OIDC_TOKEN.
+ * 4. Where the SDK can't prompt for a login, such as in CI, by using the
  *    environment variables VERCEL_TOKEN, VERCEL_ORG_ID (or VERCEL_TEAM_ID),
  *    and VERCEL_PROJECT_ID.
  *
@@ -109,6 +111,11 @@ export async function getCredentials(params?: unknown): Promise<Credentials> {
   const credentials = getCredentialsFromParams(params ?? {});
   if (credentials) {
     return credentials;
+  }
+
+  const customEndpointCredentials = getCustomEndpointCredentials(params);
+  if (customEndpointCredentials) {
+    return customEndpointCredentials;
   }
 
   const oidcToken = await getVercelToken({
@@ -183,6 +190,42 @@ function getCredentialsFromParams(params: unknown): Credentials | null {
   throw new Error(
     `Missing credentials parameters to access the Vercel API: ${required.join(", ")}`,
   );
+}
+
+/**
+ * Resolve a dedicated bearer token for a custom Sandbox API endpoint (`baseUrl`
+ * or `VERCEL_SANDBOX_API_URL` outside Vercel's own API origins).
+ *
+ * Keeping custom-endpoint auth in `VERCEL_SANDBOX_API_TOKEN` lets local daemons
+ * redirect an unmodified `@vercel/sandbox` app without touching process-wide
+ * `VERCEL_OIDC_TOKEN` / `VERCEL_TOKEN` credentials or triggering interactive
+ * Vercel login prompts, while reverse proxies that only set
+ * `VERCEL_SANDBOX_API_URL` continue to use normal Vercel authentication.
+ */
+function getCustomEndpointCredentials(params: unknown): Credentials | null {
+  const envToken = process.env.VERCEL_SANDBOX_API_TOKEN?.trim();
+  if (!envToken) {
+    return null;
+  }
+
+  const baseUrl =
+    params &&
+    typeof params === "object" &&
+    "baseUrl" in params &&
+    typeof params.baseUrl === "string"
+      ? params.baseUrl
+      : undefined;
+
+  const resolvedBaseUrl = resolveBaseUrl(baseUrl);
+  if (!isCustomBaseUrl(resolvedBaseUrl)) {
+    return null;
+  }
+
+  return {
+    token: envToken,
+    teamId: "",
+    projectId: "",
+  };
 }
 
 /**

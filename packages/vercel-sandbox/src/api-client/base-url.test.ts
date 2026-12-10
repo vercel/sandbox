@@ -57,12 +57,18 @@ function jsonResponse(body: unknown, status = 200) {
 
 describe("baseUrl resolution and plumbing", () => {
   const originalEnv = process.env.VERCEL_SANDBOX_API_URL;
+  const originalTokenEnv = process.env.VERCEL_SANDBOX_API_TOKEN;
 
   afterEach(() => {
     if (originalEnv === undefined) {
       delete process.env.VERCEL_SANDBOX_API_URL;
     } else {
       process.env.VERCEL_SANDBOX_API_URL = originalEnv;
+    }
+    if (originalTokenEnv === undefined) {
+      delete process.env.VERCEL_SANDBOX_API_TOKEN;
+    } else {
+      process.env.VERCEL_SANDBOX_API_TOKEN = originalTokenEnv;
     }
     vi.restoreAllMocks();
   });
@@ -272,5 +278,105 @@ describe("baseUrl resolution and plumbing", () => {
         /^http:\/\/127\.0\.0\.1:41235\/v2\/sandboxes\/snapshots/,
       );
     }
+  });
+
+  it("authenticates unmodified Sandbox and Snapshot calls via VERCEL_SANDBOX_API_URL + VERCEL_SANDBOX_API_TOKEN without empty teamId/projectId params", async () => {
+    process.env.VERCEL_SANDBOX_API_URL = "http://127.0.0.1:41236";
+    process.env.VERCEL_SANDBOX_API_TOKEN = "local_daemon_secret";
+
+    const mockFetch = vi.fn().mockImplementation((url: string) => {
+      if (url.includes("/v3/sandboxes")) {
+        return Promise.resolve(
+          jsonResponse({
+            sandbox: MOCK_SANDBOX,
+            session: MOCK_SESSION,
+            routes: [],
+          }),
+        );
+      }
+      if (url.includes("/v2/sandboxes/snapshots")) {
+        return Promise.resolve(
+          jsonResponse({
+            snapshots: [MOCK_SNAPSHOT],
+            pagination: { count: 1, next: null, prev: null },
+          }),
+        );
+      }
+      return Promise.resolve(
+        jsonResponse({
+          sandboxes: [],
+          pagination: { count: 0, next: null, prev: null },
+        }),
+      );
+    });
+
+    await Sandbox.create({ fetch: mockFetch });
+    await Sandbox.list({ fetch: mockFetch });
+    await Snapshot.list({ fetch: mockFetch });
+
+    expect(mockFetch).toHaveBeenCalledTimes(3);
+
+    const [createUrl, createInit] = mockFetch.mock.calls[0] as [
+      string,
+      RequestInit,
+    ];
+    expect(createUrl).toBe("http://127.0.0.1:41236/v3/sandboxes");
+    expect((createInit.headers as Record<string, string>).Authorization).toBe(
+      "Bearer local_daemon_secret",
+    );
+    expect(JSON.parse(createInit.body as string)).not.toHaveProperty(
+      "projectId",
+    );
+
+    const [listUrl, listInit] = mockFetch.mock.calls[1] as [
+      string,
+      RequestInit,
+    ];
+    expect(listUrl).toBe("http://127.0.0.1:41236/v2/sandboxes");
+    expect((listInit.headers as Record<string, string>).Authorization).toBe(
+      "Bearer local_daemon_secret",
+    );
+
+    const [snapUrl, snapInit] = mockFetch.mock.calls[2] as [
+      string,
+      RequestInit,
+    ];
+    expect(snapUrl).toBe("http://127.0.0.1:41236/v2/sandboxes/snapshots");
+    expect((snapInit.headers as Record<string, string>).Authorization).toBe(
+      "Bearer local_daemon_secret",
+    );
+  });
+
+  it("does not treat a JWT-shaped VERCEL_SANDBOX_API_TOKEN as a refreshable Vercel OIDC token", async () => {
+    const header = Buffer.from(JSON.stringify({ alg: "HS256" })).toString(
+      "base64url",
+    );
+    const payload = Buffer.from(
+      JSON.stringify({
+        owner_id: "custom_owner",
+        project_id: "custom_project",
+        exp: 1,
+      }),
+    ).toString("base64url");
+    const customJwt = `${header}.${payload}.sig`;
+
+    process.env.VERCEL_SANDBOX_API_URL = "http://127.0.0.1:41237";
+    process.env.VERCEL_SANDBOX_API_TOKEN = customJwt;
+
+    const mockFetch = vi.fn().mockResolvedValue(
+      jsonResponse({
+        sandboxes: [],
+        pagination: { count: 0, next: null, prev: null },
+      }),
+    );
+
+    await Sandbox.list({ fetch: mockFetch });
+
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    const [url, init] = mockFetch.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("http://127.0.0.1:41237/v2/sandboxes");
+    expect((init.headers as Record<string, string>).Authorization).toBe(
+      `Bearer ${customJwt}`,
+    );
   });
 });

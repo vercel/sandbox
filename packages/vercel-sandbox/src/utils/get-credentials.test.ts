@@ -1,4 +1,5 @@
 import { test, expect, beforeEach, vi } from "vitest";
+import { getVercelOidcToken } from "@vercel/oidc";
 import * as devCredentials from "./dev-credentials.js";
 import {
   getCredentials,
@@ -23,7 +24,9 @@ beforeEach(() => {
   delete process.env.VERCEL_ORG_ID;
   delete process.env.VERCEL_PROJECT_ID;
   delete process.env.VERCEL_SANDBOX_API_URL;
+  delete process.env.VERCEL_SANDBOX_API_TOKEN;
   vi.restoreAllMocks();
+  vi.mocked(getVercelOidcToken).mockClear();
 });
 
 test.each(["VERCEL_ORG_ID", "VERCEL_TEAM_ID"])(
@@ -114,4 +117,89 @@ test("refuses stored Vercel CLI credentials or interactive login for custom base
     /Cannot use stored Vercel CLI credentials or interactive login with custom baseUrl/,
   );
   expect(generateSpy).not.toHaveBeenCalled();
+});
+
+test("uses VERCEL_SANDBOX_API_TOKEN with VERCEL_SANDBOX_API_URL ahead of OIDC", async () => {
+  process.env.VERCEL_SANDBOX_API_URL = "http://127.0.0.1:4567";
+  process.env.VERCEL_SANDBOX_API_TOKEN = "  local-daemon-token  ";
+  process.env.VERCEL_OIDC_TOKEN = "should-not-be-used";
+
+  await expect(getCredentials()).resolves.toEqual({
+    token: "local-daemon-token",
+    teamId: "",
+    projectId: "",
+  });
+  expect(getVercelOidcToken).not.toHaveBeenCalled();
+});
+
+test("uses VERCEL_SANDBOX_API_TOKEN with explicit custom baseUrl", async () => {
+  process.env.VERCEL_SANDBOX_API_TOKEN = "local-daemon-token";
+
+  await expect(
+    getCredentials({ baseUrl: "http://127.0.0.1:4567" }),
+  ).resolves.toEqual({
+    token: "local-daemon-token",
+    teamId: "",
+    projectId: "",
+  });
+  expect(getVercelOidcToken).not.toHaveBeenCalled();
+});
+
+test.each([undefined, "https://api.vercel.com", "https://vercel.com/api"])(
+  "ignores VERCEL_SANDBOX_API_TOKEN when targeting Vercel API (%s)",
+  async (baseUrl) => {
+    process.env.VERCEL_SANDBOX_API_TOKEN = "local-daemon-token";
+    delete process.env.VERCEL_URL;
+
+    await expect(
+      getCredentials(baseUrl ? { baseUrl } : undefined),
+    ).rejects.toThrowError(LocalOidcContextError);
+    expect(getVercelOidcToken).toHaveBeenCalledTimes(1);
+  },
+);
+
+test("explicit credentials take precedence over VERCEL_SANDBOX_API_TOKEN", async () => {
+  process.env.VERCEL_SANDBOX_API_URL = "http://127.0.0.1:4567";
+  process.env.VERCEL_SANDBOX_API_TOKEN = "env-daemon-token";
+
+  await expect(
+    getCredentials({
+      token: "explicit-token",
+      teamId: "team_1",
+      projectId: "prj_1",
+    }),
+  ).resolves.toEqual({
+    token: "explicit-token",
+    teamId: "team_1",
+    projectId: "prj_1",
+  });
+});
+
+test("reverse proxy with only VERCEL_SANDBOX_API_URL still falls through to Vercel auth", async () => {
+  process.env.VERCEL_SANDBOX_API_URL = "https://proxy.example.com/api";
+  process.env.VERCEL_TOKEN = "env-token";
+  process.env.VERCEL_TEAM_ID = "team_env";
+  process.env.VERCEL_PROJECT_ID = "prj_env";
+
+  await expect(getCredentials()).resolves.toEqual({
+    token: "env-token",
+    teamId: "team_env",
+    projectId: "prj_env",
+  });
+});
+
+test("treats whitespace-only VERCEL_SANDBOX_API_TOKEN as unset", async () => {
+  process.env.VERCEL_SANDBOX_API_URL = "http://127.0.0.1:4567";
+  process.env.VERCEL_SANDBOX_API_TOKEN = "   ";
+  delete process.env.VERCEL_URL;
+
+  await expect(getCredentials()).rejects.toThrowError(LocalOidcContextError);
+});
+
+test("rejects invalid baseUrl even when VERCEL_SANDBOX_API_TOKEN is set", async () => {
+  process.env.VERCEL_SANDBOX_API_TOKEN = "local-daemon-token";
+
+  await expect(getCredentials({ baseUrl: "ftp://bad" })).rejects.toThrowError(
+    /Invalid baseUrl/,
+  );
 });
