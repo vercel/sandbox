@@ -2528,6 +2528,23 @@ describe("APIClient", () => {
       expect(mockFetch).toHaveBeenCalledTimes(1);
     });
 
+    it("does not wait out a distant Retry-After HTTP date for stdin", async () => {
+      mockFetch
+        .mockResolvedValueOnce(
+          rateLimited(new Date(Date.now() + 60_000).toUTCString()),
+        )
+        .mockResolvedValue(new Response(null, { status: 400 }));
+
+      await expect(
+        client.writeCommandStdin({
+          sessionId: "sbx_123",
+          commandId: "cmd_123",
+          data: new Uint8Array([1]),
+        }),
+      ).rejects.toMatchObject({ response: { status: 429 } });
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
     it("does not retry network errors", async () => {
       mockFetch.mockRejectedValue(new TypeError("fetch failed"));
 

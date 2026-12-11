@@ -2,6 +2,7 @@ import { APIError } from "./api-error.js";
 import { z, ZodType } from "zod";
 import { array } from "../utils/array.js";
 import { withRetry, type RequestOptions } from "./with-retry.js";
+import { retryAfterSeconds } from "./retry-after.js";
 import { withAuthHeaders, type AuthHeadersProvider } from "./auth-headers.js";
 import { Agent, Dispatcher1Wrapper, fetch as undiciFetch } from "undici";
 
@@ -80,7 +81,9 @@ export class BaseClient {
       const duration = Date.now() - start;
       console.log(`[API] ${url} (${response.status}) ${duration}ms`);
       if (response.status === 429) {
-        const retry = parseInt(response.headers.get("Retry-After") ?? "", 10);
+        const retry = Math.floor(
+          retryAfterSeconds(response.headers.get("Retry-After")),
+        );
         const hours = Math.floor(retry / 60 / 60);
         const minutes = Math.floor(retry / 60) % 60;
         const seconds = retry % 60;
