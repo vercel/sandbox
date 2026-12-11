@@ -1,5 +1,14 @@
 # @vercel/sandbox-mock
 
+## 5.3.1
+
+### Patch Changes
+
+- `persistent` no longer accepts `"processes"`. It belongs to a beta that isn't open yet. The mock treats `persistent` as a plain boolean again. ([#563](https://github.com/vercel/sandbox/pull/563))
+
+- Updated dependencies [[`314e0ec109416135f344581b3ad1ec17ab1b17d7`](https://github.com/vercel/sandbox/commit/314e0ec109416135f344581b3ad1ec17ab1b17d7), [`751ba8854fe85f38021f89c01470997c211dbe64`](https://github.com/vercel/sandbox/commit/751ba8854fe85f38021f89c01470997c211dbe64)]:
+  - @vercel/sandbox@5.3.1
+
 ## 5.3.0
 
 ### Patch Changes
