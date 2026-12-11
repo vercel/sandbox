@@ -2,13 +2,28 @@ import { commandMetadata } from "../command-metadata";
 import { sandboxClient } from "../client";
 import * as cmd from "cmd-ts";
 import { sandboxName } from "../args/sandbox-name";
-import fs from "node:fs/promises";
-import { constants as fsConstants } from "node:fs";
+import { execFile } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import fs, { type FileHandle } from "node:fs/promises";
+import {
+  constants as fsConstants,
+  createWriteStream,
+  fstatSync,
+  lstatSync,
+  rmSync,
+  unlinkSync,
+  write,
+  writev,
+} from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { promisify } from "node:util";
 import path from "node:path";
 import { scope } from "../args/scope";
-import consume from "node:stream/consumers";
 import ora from "ora";
 import chalk from "chalk";
+import { onExit } from "signal-exit";
 import {
   batchBySize,
   listLocalEntries,
@@ -186,15 +201,10 @@ export const cp = cmd.command({
         throw err;
       });
     } else {
-      const sandbox = await sandboxClient.get({
-        name: source.sandboxName,
-        teamId: scope.team,
-        token: scope.token,
-        projectId: scope.project,
-      });
-      const file = await sandbox.readFile({ path: source.path });
-      if (file) {
-        sourceFile = await consume.buffer(file);
+      const sandbox = await getSandbox(source.sandboxName);
+      if (await downloadLocalFile(sandbox, source.path, dest.path)) {
+        spinner.succeed(`Copied ${source.path} to ${dest.path} successfully!`);
+        return;
       }
     }
 
@@ -329,11 +339,12 @@ async function downloadRecursive(
   }
 
   if (root.type === "file") {
-    const content = await sandbox.readFileToBuffer({ path: source.path });
-    if (content === null)
+    const copied = await downloadLocalFile(sandbox, source.path, localDir, {
+      mode: root.mode,
+      prepareParent: () => fs.mkdir(path.dirname(localDir), { recursive: true }),
+    });
+    if (!copied)
       throw new Error(`File disappeared while copying: ${source.path}`);
-    await fs.mkdir(path.dirname(localDir), { recursive: true });
-    await writeLocalFile(localDir, content, root.mode);
     spinner.succeed(`Copied ${source.path} to ${localDir}`);
     return;
   }
@@ -362,17 +373,16 @@ async function downloadRecursive(
 
   let done = 0;
   await mapWithConcurrency(files, DOWNLOAD_CONCURRENCY, async (file) => {
-    const content = await sandbox.readFileToBuffer({
-      path: path.posix.join(source.path, file.rel),
+    const remotePath = path.posix.join(source.path, file.rel);
+    const target = localTarget(localDir, file.rel);
+    const copied = await downloadLocalFile(sandbox, remotePath, target, {
+      mode: file.mode,
+      prepareParent: () => ensureLocalDirectory(localDir, parentRel(file.rel)),
     });
-    if (content === null) {
+    if (!copied)
       throw new Error(
         `File disappeared while copying: ${source.path}/${file.rel}`,
       );
-    }
-    const target = localTarget(localDir, file.rel);
-    await ensureLocalDirectory(localDir, parentRel(file.rel));
-    await writeLocalFile(target, content, file.mode);
     done += 1;
     spinner.text = `Downloading ${done}/${files.length} files...`;
   });
@@ -444,25 +454,247 @@ async function ensureLocalDirectory(
   return target;
 }
 
-/** Write through a file descriptor so the final path cannot be a symlink. */
-async function writeLocalFile(
+async function downloadLocalFile(
+  sandbox: SandboxHandle,
+  source: string,
   target: string,
-  content: Uint8Array,
-  mode: number,
-): Promise<void> {
-  const handle = await fs.open(
-    target,
-    fsConstants.O_WRONLY |
-      fsConstants.O_CREAT |
-      fsConstants.O_TRUNC |
-      fsConstants.O_NOFOLLOW,
-    mode,
-  );
+  recursive?: { mode: number; prepareParent: () => Promise<unknown> },
+): Promise<boolean> {
+  const mode = recursive?.mode ?? 0o666;
+  const targetDirectory = path.dirname(target);
+  const temporaryVolume =
+    process.platform === "win32"
+      ? path.join(
+          process.env.LOCALAPPDATA ?? path.join(homedir(), "AppData", "Local"),
+          "Temp",
+        )
+      : tmpdir();
+  const attemptedDirectories = new Set<string>();
+  let mayRetryStaging = false;
+  let destinationExists: boolean | undefined;
+
+  async function download(retryDirectory?: string) {
+    mayRetryStaging = false;
+    const controller = new AbortController();
+    const content = await sandbox.readFile(
+      { path: source },
+      { signal: controller.signal },
+    );
+    if (!content) return false;
+
+    let sourceError: unknown;
+    const recordError = (error: unknown) => {
+      sourceError ??= error;
+    };
+    content.on("error", recordError);
+    content.once("close", () => content.removeListener("error", recordError));
+    let transferred = false;
+    using downloadCleanup = {
+      [Symbol.dispose]() {
+        if (!transferred) {
+          if (content instanceof Readable) content.destroy();
+          controller.abort();
+        }
+      },
+    };
+
+    const transferTo = async (handle: FileHandle, filename: string) => {
+      if (sourceError) throw sourceError;
+      await pipeline(
+        content,
+        createWriteStream(filename, {
+          fd: handle.fd,
+          autoClose: false,
+          // The caller owns the descriptor, including on pipeline errors.
+          fs: { write, writev, close: (_, callback) => callback(null) },
+        }),
+      );
+      transferred = true;
+    };
+
+    try {
+      await recursive?.prepareParent();
+      destinationExists ??= Boolean(
+        await fs.lstat(target).catch((error) => {
+          if (error.code !== "ENOENT") throw error;
+        }),
+      );
+      if (!destinationExists) {
+        await using handle = await fs.open(target, "wx", mode);
+        const identity = fstatSync(handle.fd, { bigint: true });
+        return await withDownloadCleanup(
+          handle,
+          () => {
+            if (isSameFile(target, identity)) rmSync(target);
+          },
+          async () => {
+            await transferTo(handle, target);
+            if (recursive) await handle.chmod(recursive.mode);
+            if (!isSameFile(target, identity)) {
+              throw new Error(
+                `Copy destination changed during download: ${target}`,
+              );
+            }
+          },
+          true,
+        );
+      }
+
+      const directory = retryDirectory ?? temporaryVolume;
+      attemptedDirectories.add(path.resolve(directory));
+      mayRetryStaging = true;
+      const stagingParent = await fs.realpath(directory);
+      const temporaryPath = path.join(
+        stagingParent,
+        ".cp-" + randomBytes(6).toString("base64url"),
+      );
+      await using stage = await fs.open(temporaryPath, "wx+", 0o600);
+      const identity = fstatSync(stage.fd, { bigint: true });
+      const discard = () => {
+        if (isSameFile(temporaryPath, identity)) rmSync(temporaryPath);
+      };
+      return await withDownloadCleanup(stage, discard, async () => {
+        if (process.platform === "darwin") {
+          const { stdout } = await runFile("/bin/ls", ["-ldeb", temporaryPath]);
+          if (/^[ \t]*\d+: /m.test(stdout)) throw privateStageError();
+        } else if (process.platform === "win32") {
+          await checkWindowsStage(temporaryPath);
+        }
+        if (process.platform !== "win32" && (identity.mode & 0o077n) !== 0n) {
+          throw privateStageError();
+        }
+        if (!isSameFile(temporaryPath, identity)) throw privateStageError();
+        unlinkSync(temporaryPath);
+        await transferTo(stage, temporaryPath);
+        mayRetryStaging = false;
+
+        await recursive?.prepareParent();
+        const flags =
+          fsConstants.O_WRONLY |
+          fsConstants.O_CREAT |
+          (recursive ? fsConstants.O_NOFOLLOW : 0);
+        await using handle = await fs.open(target, flags, mode);
+        const { size } = await stage.stat();
+        await fs.writeFile(handle, stage.createReadStream({ start: 0 }));
+        if ((await handle.stat()).isFile()) await handle.truncate(size);
+        if (recursive) await handle.chmod(recursive.mode);
+      });
+    } catch (error) {
+      throw sourceError ?? error;
+    }
+  }
+
+  const retryable = (error: unknown) =>
+    mayRetryStaging &&
+    [
+      "EACCES",
+      "EBUSY",
+      "ENAMETOOLONG",
+      "ENOENT",
+      "ENOSPC",
+      "ENOTDIR",
+      "EPERM",
+      "EROFS",
+    ].includes((error as NodeJS.ErrnoException).code ?? "");
   try {
-    await handle.writeFile(content);
-    await handle.chmod(mode);
+    return await download();
+  } catch (error) {
+    if (!retryable(error)) throw error;
+    const candidates = [
+      process.platform === "win32" ? tmpdir() : targetDirectory,
+    ];
+    if (process.platform === "darwin") {
+      const { stdout } = await runFile("/usr/bin/getconf", [
+        "DARWIN_USER_TEMP_DIR",
+      ]).catch(() => ({ stdout: "" }));
+      if (stdout.trim()) candidates.unshift(stdout.trim());
+    }
+    for (const directory of candidates) {
+      if (attemptedDirectories.has(path.resolve(directory))) continue;
+      try {
+        return await download(directory);
+      } catch (failure) {
+        if (!retryable(failure)) throw failure;
+        error = failure;
+      }
+    }
+    throw error;
+  }
+}
+
+const runFile = promisify(execFile);
+
+async function checkWindowsStage(filename: string) {
+  const check = [
+    "$ErrorActionPreference = 'Stop'",
+    "$acl = Get-Acl -LiteralPath $env:SANDBOX_CP_STAGE",
+    "$owner = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value",
+    "$trusted = @($owner, 'S-1-5-18', 'S-1-5-32-544')",
+    "if ($acl.GetOwner([Security.Principal.SecurityIdentifier]).Value -notin $trusted) { exit 1 }",
+    "$rules = $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])",
+    "if ($rules.Count -eq 0) { exit 1 }",
+    "foreach ($rule in $rules) {",
+    "  if ($rule.AccessControlType -eq 'Allow' -and $rule.IdentityReference.Value -notin $trusted) { exit 1 }",
+    "}",
+  ].join("\n");
+  try {
+    await runFile(
+      "powershell.exe",
+      ["-NoProfile", "-NonInteractive", "-Command", check],
+      { env: { ...process.env, SANDBOX_CP_STAGE: filename } },
+    );
+  } catch {
+    throw privateStageError();
+  }
+}
+
+function isSameFile(
+  filename: string,
+  identity: { dev: bigint; ino: bigint },
+): boolean {
+  try {
+    const current = lstatSync(filename, {
+      bigint: true,
+      throwIfNoEntry: false,
+    });
+    return current?.dev === identity.dev && current.ino === identity.ino;
+  } catch {
+    return false;
+  }
+}
+
+function privateStageError(): NodeJS.ErrnoException {
+  return Object.assign(new Error("Cannot create a private download stage"), {
+    code: "EACCES",
+  });
+}
+
+async function withDownloadCleanup(
+  handle: FileHandle,
+  discard: () => void,
+  run: () => Promise<void>,
+  keepOnSuccess = false,
+): Promise<boolean> {
+  const removeExitHook = onExit(() => {
+    try {
+      discard();
+    } catch {}
+  });
+  let complete = false;
+  try {
+    await run();
+    complete = true;
+    return true;
   } finally {
-    await handle.close();
+    try {
+      await handle.close();
+    } finally {
+      try {
+        if (!complete || !keepOnSuccess) discard();
+      } finally {
+        removeExitHook();
+      }
+    }
   }
 }
 

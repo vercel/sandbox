@@ -43,12 +43,12 @@ function fakeSandbox(root: string) {
         }
       },
     ),
-    readFile: async ({ path: p }: { path: string }) =>
-      (await fs.stat(resolve(p)).catch(() => null))?.isFile()
-        ? createReadStream(resolve(p))
-        : null,
-    readFileToBuffer: async ({ path: p }: { path: string }) =>
-      fs.readFile(resolve(p)).catch(() => null),
+    readFile: vi.fn(
+      async ({ path: p }: { path: string }): Promise<Readable | null> =>
+        (await fs.stat(resolve(p)).catch(() => null))?.isFile()
+          ? createReadStream(resolve(p))
+          : null,
+    ),
     mkDir: async (p: string) => fs.mkdir(resolve(p), { recursive: true }),
     fs: {
       mkdir: async (p: string, opts?: { recursive?: boolean }) =>
@@ -127,6 +127,7 @@ describe("file commands against a fake sandbox", () => {
   afterEach(async () => {
     process.exitCode = undefined;
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
     await fs.rm(tmp, { recursive: true, force: true });
   });
 
@@ -215,6 +216,166 @@ describe("file commands against a fake sandbox", () => {
     const dest = path.join(tmp, "out.txt");
     await cmd.run(cp, ["-r", "sbx:/app/out.txt", dest, ...scopeArgs]);
     expect(await fs.readFile(dest, "utf8")).toBe("result");
+  });
+
+  test.each([false, true])(
+    "cleans up an interrupted download (existing %s)",
+    async (existing) => {
+      const { cp } = await import("../../src/commands/cp");
+      const dest = path.join(tmp, "out.txt");
+      if (existing) await fs.writeFile(dest, "original");
+      sandbox.readFile.mockResolvedValueOnce(
+        Readable.from(
+          (async function* () {
+            yield Buffer.from("partial");
+            if (existing)
+              expect(await fs.readFile(dest, "utf8")).toBe("original");
+            else expect((await fs.stat(dest)).isFile()).toBe(true);
+            throw new Error("Connection closed");
+          })(),
+        ),
+      );
+      await expect(
+        cmd.run(cp, ["sbx:/out.txt", dest, ...scopeArgs]),
+      ).rejects.toThrow("Connection closed");
+      if (existing) expect(await fs.readFile(dest, "utf8")).toBe("original");
+      else
+        await expect(fs.stat(dest)).rejects.toMatchObject({ code: "ENOENT" });
+    },
+  );
+
+  test.skipIf(process.platform === "win32")(
+    "a new download leaves a replacement destination in place",
+    async () => {
+      const { cp } = await import("../../src/commands/cp");
+      const dest = path.join(tmp, "out.txt");
+      sandbox.readFile.mockResolvedValueOnce(
+        Readable.from(
+          (async function* () {
+            yield Buffer.from("download");
+            await fs.rename(dest, path.join(tmp, "moved.txt"));
+            await fs.writeFile(dest, "replacement");
+          })(),
+        ),
+      );
+
+      await expect(
+        cmd.run(cp, ["sbx:/out.txt", dest, ...scopeArgs]),
+      ).rejects.toThrow("Copy destination changed during download");
+      expect(await fs.readFile(dest, "utf8")).toBe("replacement");
+    },
+  );
+
+  test("reports a response error during stage setup", async () => {
+    const { cp } = await import("../../src/commands/cp");
+    const dest = path.join(tmp, "out.txt");
+    await fs.writeFile(dest, "original");
+    sandbox.readFile.mockImplementationOnce(async () => {
+      const stream = new Readable({ read() {} });
+      setImmediate(() => stream.destroy(new Error("Interrupted response")));
+      return stream;
+    });
+    vi.spyOn(fs, "realpath").mockImplementationOnce(async () => {
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      return tmp;
+    });
+    await expect(
+      cmd.run(cp, ["sbx:/out.txt", dest, ...scopeArgs]),
+    ).rejects.toThrow("Interrupted response");
+    expect(await fs.readFile(dest, "utf8")).toBe("original");
+  });
+
+  test.each([false, true])(
+    "downloads with a missing temp directory (recursive %s)",
+    async (recursive) => {
+      const { cp } = await import("../../src/commands/cp");
+      for (const variable of ["TMPDIR", "TEMP", "TMP"]) {
+        vi.stubEnv(variable, path.join(tmp, "missing"));
+      }
+      await fs.writeFile(path.join(remoteRoot, "out.txt"), "result");
+      const parent = recursive ? path.join(tmp, "missing-parent") : tmp;
+      const dest = path.join(parent, "out.txt");
+      const paths = ["sbx:/out.txt", dest, ...scopeArgs];
+      const resolveStagingDirectory = vi.spyOn(fs, "realpath");
+      await cmd.run(cp, recursive ? ["-r", ...paths] : paths);
+      expect(await fs.readFile(dest, "utf8")).toBe("result");
+      expect(resolveStagingDirectory).not.toHaveBeenCalled();
+    },
+  );
+
+  test.skipIf(process.platform === "win32")(
+    "retries on the other volume when staging runs out of space",
+    async () => {
+      const { cp } = await import("../../src/commands/cp");
+      const fallback = path.join(tmp, "fallback");
+      await fs.mkdir(fallback);
+      for (const variable of ["TMPDIR", "TEMP", "TMP"]) {
+        vi.stubEnv(variable, fallback);
+      }
+      await fs.writeFile(path.join(remoteRoot, "out.txt"), "result");
+      sandbox.readFile.mockResolvedValueOnce(
+        Readable.from(
+          (async function* () {
+            yield Buffer.from("partial");
+            throw Object.assign(new Error("Out of space"), { code: "ENOSPC" });
+          })(),
+        ),
+      );
+      const dest = path.join(tmp, "out.txt");
+      await fs.writeFile(dest, "original");
+      await cmd.run(cp, ["sbx:/out.txt", dest, ...scopeArgs]);
+      expect(await fs.readFile(dest, "utf8")).toBe("result");
+      expect(await fs.readdir(fallback)).toEqual([]);
+    },
+  );
+
+  test.skipIf(process.platform === "win32")(
+    "cancels the first download when the staging path is too long",
+    async () => {
+      const { cp } = await import("../../src/commands/cp");
+      const stream = Readable.from([Buffer.from("first download")]);
+      sandbox.readFile.mockResolvedValueOnce(stream);
+      await fs.writeFile(path.join(remoteRoot, "out.txt"), "result");
+      vi.spyOn(fs, "realpath").mockRejectedValueOnce(
+        Object.assign(new Error("Path too long"), { code: "ENAMETOOLONG" }),
+      );
+      const dest = path.join(tmp, "out.txt");
+      await fs.writeFile(dest, "original");
+      await cmd.run(cp, ["sbx:/out.txt", dest, ...scopeArgs]);
+      expect(stream.destroyed).toBe(true);
+      expect(await fs.readFile(dest, "utf8")).toBe("result");
+    },
+  );
+
+  test("a vanished recursive source leaves its destination parent uncreated", async () => {
+    const { cp } = await import("../../src/commands/cp");
+    await fs.writeFile(path.join(remoteRoot, "out.txt"), "result");
+    sandbox.readFile.mockResolvedValueOnce(null);
+    const parent = path.join(tmp, "missing-parent");
+    await expect(
+      cmd.run(cp, [
+        "-r",
+        "sbx:/out.txt",
+        path.join(parent, "out.txt"),
+        ...scopeArgs,
+      ]),
+    ).rejects.toThrow("File disappeared while copying");
+    await expect(fs.stat(parent)).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
+  test("overwriting a shorter file preserves its hard links", async () => {
+    const { cp } = await import("../../src/commands/cp");
+    const destination = path.join(tmp, "out.txt");
+    const hardLink = path.join(tmp, "link.txt");
+    await fs.writeFile(destination, "original contents", { mode: 0o600 });
+    await fs.link(destination, hardLink);
+    await fs.writeFile(path.join(remoteRoot, "out.txt"), "new");
+
+    await cmd.run(cp, ["sbx:/out.txt", destination, ...scopeArgs]);
+    expect(await fs.readFile(hardLink, "utf8")).toBe("new");
+    if (process.platform !== "win32") {
+      expect((await fs.stat(destination)).mode & 0o777).toBe(0o600);
+    }
   });
 
   test("copy -r preserves the mode of a single local file", async () => {
