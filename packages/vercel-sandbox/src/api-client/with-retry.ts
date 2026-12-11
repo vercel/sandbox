@@ -1,5 +1,6 @@
 import type { Options as RetryOptions } from "async-retry";
 import { APIError } from "./api-error.js";
+import { retryAfterSeconds } from "./retry-after.js";
 import retry from "async-retry";
 
 export interface RequestOptions {
@@ -55,7 +56,9 @@ export function withRetry<T extends RequestInit>(
           }
           const response = await rawFetch(url, opts);
           if (response.status === 429) {
-            const retryAfter = Number(response.headers.get("Retry-After"));
+            const retryAfter = retryAfterSeconds(
+              response.headers.get("Retry-After"),
+            );
 
             // Bail if the retry-after is in more than 20 seconds, as we don't
             // want to wait for that long before returning to the client.

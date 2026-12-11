@@ -45,6 +45,7 @@ import type { SandboxArchitecture, SandboxRegion } from "../constants.js";
 import type { SandboxCredentials } from "../sandbox.js";
 import type { SandboxMetaData } from "./validators.js";
 import { withRetry } from "./with-retry.js";
+import { retryAfterSeconds } from "./retry-after.js";
 import { setTimeout as delay } from "node:timers/promises";
 import { StringDecoder } from "node:string_decoder";
 
@@ -957,7 +958,9 @@ export class APIClient extends BaseClient {
       }
 
       if (status === 429 && canRetry) {
-        const retryAfter = Number(response.headers.get("Retry-After"));
+        const retryAfter = retryAfterSeconds(
+          response.headers.get("Retry-After"),
+        );
         if (!(retryAfter > 20)) {
           await response.body?.cancel();
           await waitBeforeStdinRetry(
