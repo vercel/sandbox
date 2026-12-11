@@ -1,7 +1,7 @@
 ## `sandbox --help`
 
 ```
-sandbox 5.3.1
+sandbox 5.3.2
 
 ▲ sandbox [options] <command>
 

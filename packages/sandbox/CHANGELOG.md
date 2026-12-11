@@ -1,5 +1,11 @@
 # sandbox
 
+## 5.3.2
+
+### Patch Changes
+
+- Update `chalk` to 6.0.1. ([#534](https://github.com/vercel/sandbox/pull/534))
+
 ## 5.3.1
 
 ### Patch Changes
