@@ -101,6 +101,14 @@ interface RunCommandParamsBase {
    * whether or not the command is awaited (including `detached: true`).
    */
   timeoutMs?: number;
+  /**
+   * Maximum number of bytes of `stdout` and of `stderr` that the result keeps
+   * in memory. If a stream is larger, the result keeps only the last bytes.
+   * Streams passed as `stdout` and `stderr` still get the full output. Applies
+   * only when the command is awaited (without `detached: true`). Must be a
+   * positive integer. When unset, the result keeps the full output.
+   */
+  maxOutputBytes?: number;
 }
 
 /** @inline */
@@ -117,6 +125,43 @@ export type RunCommandParams = RunCommandParamsBase &
         onStart?: (command: Command) => void | Promise<void>;
       }
   );
+
+/**
+ * Appends a log chunk and keeps at most the last `maxBytes` UTF-8 bytes.
+ *
+ * @param current The text kept so far.
+ * @param chunk The new log chunk to append.
+ * @param maxBytes Maximum UTF-8 byte length to keep, or undefined for no limit.
+ * @returns The combined text, trimmed to the last `maxBytes` bytes when needed.
+ * @example
+ * appendTail("hello ", "world", 5); // "world"
+ */
+function appendTail(
+  current: string,
+  chunk: string,
+  maxBytes: number | undefined,
+): string {
+  const combined = current + chunk;
+
+  if (maxBytes === undefined) {
+    return combined;
+  }
+
+  const buffer = Buffer.from(combined, "utf8");
+
+  if (buffer.length <= maxBytes) {
+    return combined;
+  }
+
+  let start = buffer.length - maxBytes;
+
+  // Skip leading UTF-8 continuation bytes so that the kept text starts with a complete character.
+  while (start < buffer.length && (buffer[start] & 0xc0) === 0x80) {
+    start += 1;
+  }
+
+  return buffer.subarray(start).toString("utf8");
+}
 
 /**
  * Pipes stdin for a command the caller is waiting on, killing the command if
@@ -487,6 +532,16 @@ export class Session implements ExecutionContext {
       );
     }
 
+    // If `maxOutputBytes` is set to a value that is not a positive integer,
+    // throw early, because byte slicing requires a positive integer limit.
+    const hasInvalidMaxOutputBytes =
+      params.maxOutputBytes !== undefined &&
+      (!Number.isInteger(params.maxOutputBytes) || params.maxOutputBytes <= 0);
+
+    if (hasInvalidMaxOutputBytes) {
+      throw new TypeError("`maxOutputBytes` must be a positive integer");
+    }
+
     if (wait) {
       let stdout = "",
         stderr = "";
@@ -502,10 +557,10 @@ export class Session implements ExecutionContext {
         logs: true,
         onLog: (log) => {
           if (log.stream === "stdout") {
-            stdout += log.data;
+            stdout = appendTail(stdout, log.data, params.maxOutputBytes);
             params.stdout?.write(log.data);
           } else {
-            stderr += log.data;
+            stderr = appendTail(stderr, log.data, params.maxOutputBytes);
             params.stderr?.write(log.data);
           }
         },

@@ -197,6 +197,7 @@ export class SandboxUser implements ExecutionContext {
       stderr: params.stderr,
       signal: params.signal,
       timeoutMs: params.timeoutMs,
+      maxOutputBytes: params.maxOutputBytes,
     } as RunCommandParams & { detached: true });
   }
 
