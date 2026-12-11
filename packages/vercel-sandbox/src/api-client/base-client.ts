@@ -17,6 +17,60 @@ const DEFAULT_AGENT = new Agent({
 });
 const LEGACY_COMPATIBLE_AGENT = new Dispatcher1Wrapper(DEFAULT_AGENT);
 
+export const DEFAULT_BASE_URL = "https://api.vercel.com";
+
+const VERCEL_API_ORIGINS = new Set([DEFAULT_BASE_URL, "https://vercel.com"]);
+
+export function stripTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 47) {
+    end -= 1;
+  }
+  return value.slice(0, end);
+}
+
+export function resolveBaseUrl(baseUrl?: string): string {
+  const raw =
+    baseUrl !== undefined
+      ? baseUrl
+      : process.env.VERCEL_SANDBOX_API_URL?.trim() || undefined;
+  if (raw === undefined) {
+    return DEFAULT_BASE_URL;
+  }
+
+  const trimmed = raw.trim();
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error(`Invalid baseUrl: "${raw}"`);
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error(
+      `Invalid baseUrl "${raw}": protocol must be http: or https:`,
+    );
+  }
+  if (parsed.username || parsed.password) {
+    throw new Error(
+      `Invalid baseUrl "${raw}": embedded credentials are not allowed`,
+    );
+  }
+  if (parsed.search || parsed.hash) {
+    throw new Error(
+      `Invalid baseUrl "${raw}": query strings and hash fragments are not allowed`,
+    );
+  }
+  return stripTrailingSlashes(trimmed);
+}
+
+/**
+ * Whether a resolved Sandbox API base URL targets a custom endpoint rather than
+ * Vercel's own API origins (`https://api.vercel.com`, `https://vercel.com`).
+ */
+export function isCustomBaseUrl(resolvedBaseUrl: string): boolean {
+  return !VERCEL_API_ORIGINS.has(new URL(resolvedBaseUrl).origin);
+}
+
 /**
  * A base API client that provides a convenience wrapper for fetching where
  * we can pass query parameters as an object, support retries, debugging
@@ -46,7 +100,7 @@ export class BaseClient {
         ? withAuthHeaders(fetch, params.getAuthHeaders)
         : fetch,
     );
-    this.baseUrl = params.baseUrl;
+    this.baseUrl = stripTrailingSlashes(params.baseUrl);
     this.debug = params.debug ?? process.env.DEBUG_FETCH === "true";
     this.token = params.token;
     this.agent = params.fetch ? LEGACY_COMPATIBLE_AGENT : DEFAULT_AGENT;
@@ -113,7 +167,9 @@ function extractSessionId(url: string): string | undefined {
  * Excludes known sub-paths like /sessions/ and /snapshots/.
  */
 function extractSandboxName(url: string): string | undefined {
-  const match = url.match(/\/v2\/sandboxes\/(?!sessions(?:\/|$|\?))(?!snapshots(?:\/|$|\?))([^/?]+)/);
+  const match = url.match(
+    /\/v2\/sandboxes\/(?!sessions(?:\/|$|\?))(?!snapshots(?:\/|$|\?))([^/?]+)/,
+  );
   return match?.[1];
 }
 
@@ -162,7 +218,7 @@ export async function parse<Data, ErrorData>(
       return new APIError<ErrorData>(response, {
         message: `Can't read response text: ${String(err)}`,
         sessionId,
-        sandboxName
+        sandboxName,
       });
     }));
 
@@ -179,7 +235,7 @@ export async function parse<Data, ErrorData>(
       message: `Can't parse JSON: ${String(error)}`,
       text,
       sessionId,
-      sandboxName
+      sandboxName,
     });
   }
 
@@ -192,7 +248,7 @@ export async function parse<Data, ErrorData>(
       json: json as ErrorData,
       text,
       sessionId,
-      sandboxName
+      sandboxName,
     });
   }
 
@@ -203,7 +259,7 @@ export async function parse<Data, ErrorData>(
       json: json as ErrorData,
       text,
       sessionId,
-      sandboxName
+      sandboxName,
     });
   }
 
@@ -219,7 +275,11 @@ export async function parseOrThrow<Data, ErrorData>(
   response: Response,
   responseText?: string,
 ): Promise<Parsed<Data>> {
-  const result = await parse<Data, ErrorData>(validator, response, responseText);
+  const result = await parse<Data, ErrorData>(
+    validator,
+    response,
+    responseText,
+  );
   if (result instanceof APIError) {
     throw result;
   }

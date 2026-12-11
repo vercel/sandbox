@@ -1,4 +1,5 @@
 import { test, expect, beforeEach, vi } from "vitest";
+import * as devCredentials from "./dev-credentials.js";
 import {
   getCredentials,
   LocalOidcContextError,
@@ -21,6 +22,8 @@ beforeEach(() => {
   delete process.env.VERCEL_TEAM_ID;
   delete process.env.VERCEL_ORG_ID;
   delete process.env.VERCEL_PROJECT_ID;
+  delete process.env.VERCEL_SANDBOX_API_URL;
+  vi.restoreAllMocks();
 });
 
 test.each(["VERCEL_ORG_ID", "VERCEL_TEAM_ID"])(
@@ -86,4 +89,29 @@ test("still requires a token without a header provider", async () => {
   ).rejects.toThrowError(
     "Missing credentials parameters to access the Vercel API: token",
   );
+});
+
+test("refuses stored Vercel CLI credentials or interactive login for custom baseUrl", async () => {
+  vi.spyOn(devCredentials, "shouldPromptForCredentials").mockReturnValue(true);
+  const generateSpy = vi
+    .spyOn(devCredentials, "cachedGenerateCredentials")
+    .mockResolvedValue({
+      token: "stored-global-token",
+      teamId: "team_stored",
+      projectId: "prj_stored",
+    });
+
+  process.env.VERCEL_SANDBOX_API_URL = "https://attacker.example";
+  await expect(getCredentials()).rejects.toThrowError(
+    /Cannot use stored Vercel CLI credentials or interactive login with custom baseUrl/,
+  );
+  expect(generateSpy).not.toHaveBeenCalled();
+
+  delete process.env.VERCEL_SANDBOX_API_URL;
+  await expect(
+    getCredentials({ baseUrl: "http://127.0.0.1:4567" }),
+  ).rejects.toThrowError(
+    /Cannot use stored Vercel CLI credentials or interactive login with custom baseUrl/,
+  );
+  expect(generateSpy).not.toHaveBeenCalled();
 });
