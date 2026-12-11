@@ -1913,8 +1913,19 @@ export class Sandbox implements ExecutionContext {
   /**
    * Delete this sandbox.
    *
+   * Like {@link Sandbox.stop}, this waits until the current session has
+   * stopped and released its attached drives, so a drive can be mounted on a
+   * new sandbox as soon as the promise resolves. Expect added latency while a
+   * running session shuts down. No snapshot is taken on the way down.
+   *
    * After deletion the instance becomes inert — all further API calls will
    * throw immediately.
+   *
+   * @example
+   * const sandbox = await Sandbox.create({ mounts: { "/data": drive } });
+   * await sandbox.delete();
+   * // The drive is already detached.
+   * await Sandbox.create({ mounts: { "/data": drive } });
    *
    * @param opts.deleteOrphanSnapshots - When true, the snapshots of this
    * sandbox that are not used by any other sandbox are deleted asynchronously
