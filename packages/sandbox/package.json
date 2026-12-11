@@ -1,7 +1,7 @@
 {
   "name": "sandbox",
   "description": "Command line interface for Vercel Sandbox",
-  "version": "5.1.0",
+  "version": "5.3.1",
   "scripts": {
     "clean": "rm -rf node_modules dist",
     "sandbox": "tsx ./src/dev-cli.ts",
@@ -41,7 +41,7 @@
     "@vercel/sandbox": "workspace:*",
     "async-retry": "1.3.3",
     "debug": "^4.4.1",
-    "ws": "^8.21.0",
+    "ws": "^8.23.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

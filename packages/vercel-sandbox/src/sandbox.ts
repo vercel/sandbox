@@ -10,6 +10,7 @@ import { APIError } from "./api-client/api-error.js";
 import { type Credentials, getCredentials } from "./utils/get-credentials.js";
 import { getPrivateParams, type WithPrivate } from "./utils/types.js";
 import type {
+  SandboxFileWrite,
   SingleTagFilter,
   WithFetchOptions,
 } from "./api-client/api-client.js";
@@ -154,7 +155,7 @@ export interface BaseCreateSandboxParams {
   /**
    * Enable or disable automatic restore of the filesystem between sessions.
    */
-  persistent?: boolean | "processes";
+  persistent?: boolean;
   /**
    * Vercel managed credentials injected into the sandbox network policy.
    *
@@ -220,19 +221,24 @@ export interface SandboxCredentials {
 export type SandboxMountMode = "read-write" | "snapshot";
 export type SandboxMounts = Record<
   string,
-  Drive | { drive: string; mode: SandboxMountMode }
+  | Drive
+  | { drive: string; mode: "read-write"; snapshot?: never }
+  | { drive: string; mode: "snapshot"; snapshot?: string }
 >;
 
 function toAPIMounts(mounts?: SandboxMounts): SandboxMetaData["mounts"] {
   if (mounts === undefined) return undefined;
   return Object.fromEntries(
-    Object.entries(mounts).map(([path, mount]) => [
-      path,
-      {
-        drive: "mode" in mount ? mount.drive : mount.name,
-        mode: "mode" in mount ? mount.mode : "read-write",
-      },
-    ]),
+    Object.entries(mounts).map(([path, mount]) => {
+      if (!("mode" in mount)) {
+        return [path, { drive: mount.name, mode: "read-write" as const }];
+      }
+      const { drive, mode, snapshot } = mount;
+      if (snapshot !== undefined) {
+        return [path, { drive, mode, snapshot }];
+      }
+      return [path, { drive, mode }];
+    }),
   );
 }
 
@@ -642,6 +648,14 @@ export class Sandbox implements ExecutionContext {
    */
   public get mounts(): SandboxMetaData["mounts"] {
     return this.sandbox.mounts;
+  }
+
+  /**
+   * The Vercel managed credentials the sandbox has configured. Undefined when
+   * it has none.
+   */
+  public get credentials(): SandboxMetaData["credentials"] {
+    return this.sandbox.credentials;
   }
 
   /**
@@ -1346,7 +1360,7 @@ export class Sandbox implements ExecutionContext {
    * Defaults to writing to /vercel/sandbox unless an absolute path is specified.
    * Writes files using the sandbox's default user.
    *
-   * @param files - Array of files with path, content, and optional mode (permissions)
+   * @param files - Files with a sandbox path, content or a local regular file path, and optional permissions.
    * @param opts - Optional parameters.
    * @param opts.signal - An AbortSignal to cancel the operation.
    * @returns A promise that resolves when the files are written
@@ -1358,11 +1372,7 @@ export class Sandbox implements ExecutionContext {
    * ]);
    */
   async writeFiles(
-    files: {
-      path: string;
-      content: string | Uint8Array;
-      mode?: number;
-    }[],
+    files: SandboxFileWrite[],
     opts?: { signal?: AbortSignal },
   ) {
     "use step";
@@ -1810,7 +1820,7 @@ export class Sandbox implements ExecutionContext {
    */
   async update(
     params: WithPrivate<{
-      persistent?: boolean | "processes";
+      persistent?: boolean;
       resources?: { vcpus?: number };
       timeout?: number;
       networkPolicy?: NetworkPolicy;

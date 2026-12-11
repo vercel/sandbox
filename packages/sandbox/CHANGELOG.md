@@ -1,5 +1,42 @@
 # sandbox
 
+## 5.3.1
+
+### Patch Changes
+
+- Updated dependencies [[`314e0ec109416135f344581b3ad1ec17ab1b17d7`](https://github.com/vercel/sandbox/commit/314e0ec109416135f344581b3ad1ec17ab1b17d7), [`751ba8854fe85f38021f89c01470997c211dbe64`](https://github.com/vercel/sandbox/commit/751ba8854fe85f38021f89c01470997c211dbe64)]:
+  - @vercel/sandbox@5.3.1
+
+## 5.3.0
+
+### Minor Changes
+
+- Add `credentials: { aiGateway: true }` to `Sandbox.create` and `--credentials=ai-gateway` to `create`, `run`, and `sh`, so code in a sandbox can call Vercel AI Gateway as the sandbox's project with no API key inside the sandbox. ([#539](https://github.com/vercel/sandbox/pull/539))
+
+- Add `sandbox.credentials`, the Vercel managed credentials a sandbox has configured, and show them as a "Credentials" row in `sandbox config list`. ([#560](https://github.com/vercel/sandbox/pull/560))
+
+### Patch Changes
+
+- Stream file uploads in `sandbox cp` to reduce memory use and support streamed uploads in the sandbox mock. ([#549](https://github.com/vercel/sandbox/pull/549))
+
+- Updated dependencies [[`04c2f225ba4daaeac70f535baefc253277021044`](https://github.com/vercel/sandbox/commit/04c2f225ba4daaeac70f535baefc253277021044), [`83a53f4a2537b3b8afcda1742b2883a0e24d234e`](https://github.com/vercel/sandbox/commit/83a53f4a2537b3b8afcda1742b2883a0e24d234e), [`c5a61f02715e299a5c742f49050ce35cb560b529`](https://github.com/vercel/sandbox/commit/c5a61f02715e299a5c742f49050ce35cb560b529), [`83a53f4a2537b3b8afcda1742b2883a0e24d234e`](https://github.com/vercel/sandbox/commit/83a53f4a2537b3b8afcda1742b2883a0e24d234e)]:
+  - @vercel/sandbox@5.3.0
+
+## 5.2.0
+
+### Minor Changes
+
+- When the `sandbox` CLI finds no other credential, it uses `VERCEL_TOKEN`, with the team from `VERCEL_ORG_ID` (or `VERCEL_TEAM_ID`) and the project from `VERCEL_PROJECT_ID`, and in CI it exits with an error instead of starting a login. The SDK reads the same three variables where it can't prompt for a login. Setups that authenticate today behave as before. ([#522](https://github.com/vercel/sandbox/pull/522))
+
+- Add support for mounting long-lived, read-only named drives snapshots. ([#529](https://github.com/vercel/sandbox/pull/529))
+
+  Use `--mount <drive>:</path>:snapshot=<name>` to mount a named drive snapshot after creating it with `vercel drives snapshot <drive>`.
+
+### Patch Changes
+
+- Updated dependencies [[`39f1053ce21e2fad11d39fbfe1ed15ff5db7168c`](https://github.com/vercel/sandbox/commit/39f1053ce21e2fad11d39fbfe1ed15ff5db7168c), [`31b36ca0179c7d8387fdfb2a0e295c10d19643c8`](https://github.com/vercel/sandbox/commit/31b36ca0179c7d8387fdfb2a0e295c10d19643c8)]:
+  - @vercel/sandbox@5.2.0
+
 ## 5.1.0
 
 ### Minor Changes

@@ -28,9 +28,9 @@ import {
 } from "./validators.js";
 import { APIError, StreamError } from "./api-error.js";
 import type { AuthHeadersProvider } from "./auth-headers.js";
-import { FileWriter } from "./file-writer.js";
+import type { FileContents } from "./file-writer.js";
+import { writeFileArchive } from "./write-file-archive.js";
 import { VERSION } from "../version.js";
-import { consumeReadable } from "../utils/consume-readable.js";
 import { z } from "zod";
 import jsonlines from "jsonlines";
 import os from "os";
@@ -50,6 +50,8 @@ import { StringDecoder } from "node:string_decoder";
 
 const STDIN_MAX_RETRIES = 5;
 const STDIN_MAX_STALLED_TIMEOUTS = 2;
+
+export type SandboxFileWrite = { path: string; mode?: number } & FileContents;
 
 function stdinBackoff(attempt: number) {
   return 400 * 2 ** attempt;
@@ -305,7 +307,7 @@ export class APIClient extends BaseClient {
         | { type: "snapshot"; snapshotId: string };
       timeout?: number;
       resources?: { vcpus: number };
-      persistent?: boolean | "processes";
+      persistent?: boolean;
       image?: string;
       architecture?: SandboxArchitecture;
       networkPolicy?: NetworkPolicy;
@@ -369,7 +371,7 @@ export class APIClient extends BaseClient {
       ports?: number[];
       timeout?: number;
       resources?: { vcpus: number };
-      persistent?: boolean | "processes";
+      persistent?: boolean;
       image?: string;
       networkPolicy?: NetworkPolicy;
       networkId?: string;
@@ -671,31 +673,6 @@ export class APIClient extends BaseClient {
     );
   }
 
-  getFileWriter(params: {
-    sessionId: string;
-    extractDir: string;
-    signal?: AbortSignal;
-  }) {
-    const writer = new FileWriter();
-    return {
-      response: (async () => {
-        return this.request(
-          `/v2/sandboxes/sessions/${params.sessionId}/fs/write`,
-          {
-            method: "POST",
-            headers: {
-              "content-type": "application/gzip",
-              "x-cwd": params.extractDir,
-            },
-            body: await consumeReadable(writer.readable),
-            signal: params.signal,
-          },
-        );
-      })(),
-      writer,
-    };
-  }
-
   async listSessions(params: {
     /**
      * The ID or name of the project to which the sessions belong.
@@ -815,34 +792,35 @@ export class APIClient extends BaseClient {
   async writeFiles(params: {
     sessionId: string;
     cwd: string;
-    files: {
-      path: string;
-      content: string | Uint8Array;
-      mode?: number;
-    }[];
+    files: SandboxFileWrite[];
     extractDir: string;
     signal?: AbortSignal;
   }) {
-    const { writer, response } = this.getFileWriter({
-      sessionId: params.sessionId,
-      extractDir: params.extractDir,
-      signal: params.signal,
-    });
-
-    for (const file of params.files) {
-      await writer.addFile({
+    params.signal?.throwIfAborted();
+    const files = params.files.map((file) => {
+      const { path, mode, content } = file;
+      return {
         name: normalizePath({
-          filePath: file.path,
+          filePath: path,
           extractDir: params.extractDir,
           cwd: params.cwd,
         }),
-        content: file.content,
-        mode: file.mode,
-      });
-    }
-
-    writer.end();
-    await parseOrThrow(EmptyResponse, await response);
+        mode,
+        ...(content === undefined
+          ? { content, localPath: file.localPath }
+          : { content }),
+      };
+    });
+    await writeFileArchive(
+      {
+        files,
+        path: `/v2/sandboxes/sessions/${params.sessionId}/fs/write`,
+        extractDir: params.extractDir,
+        signal: params.signal,
+        hasAuthHeaders: this.hasAuthHeaders,
+      },
+      (path, options) => this.request(path, options),
+    );
   }
 
   async readFile(params: {
@@ -1235,7 +1213,7 @@ export class APIClient extends BaseClient {
     params: WithPrivate<{
       name: string;
       projectId: string;
-      persistent?: boolean | "processes";
+      persistent?: boolean;
       resources?: { vcpus?: number; memory?: number };
       timeout?: number;
       networkPolicy?: NetworkPolicy;
