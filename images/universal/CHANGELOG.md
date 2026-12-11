@@ -1,5 +1,29 @@
 # sandbox-image-universal
 
+## 0.2.2
+
+### Patch Changes
+
+- Update Node.js images to the December 2026 security releases. ([#557](https://github.com/vercel/sandbox/pull/557))
+
+- Refresh the Ubuntu package snapshot to 20261207T060000Z, uv to 0.13.13, and Claude Code to 2.1.337 in the managed images that use them. ([#547](https://github.com/vercel/sandbox/pull/547))
+
+- Refresh the Ubuntu package snapshot to 20261208T060000Z, the Arch Linux base image to base-20261206.0.635019, and Claude Code to 2.1.339. The Ubuntu snapshot includes security updates for Expat, Zstandard, Git LFS, and shadow. ([#552](https://github.com/vercel/sandbox/pull/552))
+
+## 0.2.1
+
+### Patch Changes
+
+- Refresh Ubuntu's base image and package snapshot with Git, jq, Expat, ([#507](https://github.com/vercel/sandbox/pull/507))
+  Kerberos, SQLite, rsync, and zip security fixes. Update Node.js 24 and 26,
+  Arch and Amazon Linux base images, packaging, GitHub CLI, Claude Code,
+  Codex, Pi, and fx within their existing release lines.
+
+- Refresh the Ubuntu base digest and package snapshot with OpenSSL and ([#528](https://github.com/vercel/sandbox/pull/528))
+  util-linux security fixes. Update the Amazon Linux 2023 base, uv, GitHub CLI,
+  Claude Code, Codex, and Pi within their existing major lines, including uv
+  ZIP validation hardening and Pi dependency security fixes.
+
 ## 0.2.0
 
 ### Minor Changes

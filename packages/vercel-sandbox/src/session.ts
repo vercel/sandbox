@@ -6,6 +6,7 @@ import {
   type SnapshotMetadata,
   APIClient,
 } from "./api-client/index.js";
+import type { SandboxFileWrite } from "./api-client/api-client.js";
 import type { Readable, Writable } from "stream";
 import { pipeline } from "stream/promises";
 import { createWriteStream } from "fs";
@@ -723,13 +724,13 @@ export class Session implements ExecutionContext {
    * Defaults to writing to /vercel/sandbox unless an absolute path is specified.
    * Writes files using the sandbox's default user.
    *
-   * @param files - Array of files with path and stream/buffer contents
+   * @param files - Files with a sandbox path, content or a local regular file path, and optional permissions.
    * @param opts - Optional parameters.
    * @param opts.signal - An AbortSignal to cancel the operation.
    * @returns A promise that resolves when the files are written
    */
   async writeFiles(
-    files: { path: string; content: string | Uint8Array; mode?: number }[],
+    files: SandboxFileWrite[],
     opts?: { signal?: AbortSignal },
   ) {
     "use step";

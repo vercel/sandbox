@@ -15,19 +15,19 @@ variable "PUSH_BY_DIGEST" {
 }
 
 variable "UBUNTU_IMAGE" {
-  default = "ubuntu:resolute-20261123@sha256:b07ec31cd46a4745587d36604848317f140c496021be57db04360ed4835804a8"
+  default = "ubuntu:resolute-20261123@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd"
 }
 
 variable "UBUNTU_SNAPSHOT" {
-  default = "20261202T060000Z"
+  default = "20261208T060000Z"
 }
 
 variable "ARCH_IMAGE" {
-  default = "archlinux:base-20261129.0.632636@sha256:2c5ac1ad1892a11f26b77c0de62d15556ab4b11e97c166db9706f13e35ab77a7"
+  default = "archlinux:base-20261206.0.635019@sha256:7ce4d7b3fadf988721f261c0905557907eaa30f6edc3ada279b0515cdfe567bc"
 }
 
 variable "AMAZONLINUX_IMAGE" {
-  default = "amazonlinux:2023.12.20261120.0@sha256:edd3297df7d444ab9a7896b763d5305d4bab57d2fb3943e831c1713b97d32d9d"
+  default = "amazonlinux:2023.12.20261127.0@sha256:3d8551cc614021b91b8079a8924cc32b8e95c556da686740db2ac38dec438987"
 }
 
 variable "BUN_IMAGE" {
@@ -37,9 +37,9 @@ variable "BUN_IMAGE" {
 variable "NODE_VERSIONS" {
   type = map(string)
   default = {
-    "22" = "22.23.5"
-    "24" = "24.23.0"
-    "26" = "26.14.0"
+    "22" = "22.24.0"
+    "24" = "24.24.0"
+    "26" = "26.15.0"
   }
 }
 
@@ -67,7 +67,7 @@ variable "AL_PNPM_VERSION" {
 }
 
 variable "UV_VERSION" {
-  default = "0.13.9"
+  default = "0.13.13"
 }
 
 variable "PIP_VERSION" {
@@ -91,15 +91,15 @@ variable "AL_GIT_VERSION" {
 }
 
 variable "GH_VERSION" {
-  default = "2.106.0"
+  default = "2.106.1"
 }
 
 variable "CLAUDE_CODE_VERSION" {
-  default = "2.1.334"
+  default = "2.1.339"
 }
 
 variable "CODEX_VERSION" {
-  default = "0.173.0"
+  default = "0.174.0"
 }
 
 variable "OPENCODE_VERSION" {
@@ -107,7 +107,7 @@ variable "OPENCODE_VERSION" {
 }
 
 variable "PI_VERSION" {
-  default = "1.7.0"
+  default = "1.8.0"
 }
 
 variable "FX_VERSION" {

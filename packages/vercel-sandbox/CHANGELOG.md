@@ -1,5 +1,64 @@
 # @vercel/sandbox
 
+## 5.3.1
+
+### Patch Changes
+
+- `persistent` no longer accepts `"processes"`. It belongs to a beta that isn't open yet. The mock treats `persistent` as a plain boolean again. ([#563](https://github.com/vercel/sandbox/pull/563))
+
+- Update `@vercel/drives` to 1.2.5. ([#565](https://github.com/vercel/sandbox/pull/565))
+
+## 5.3.0
+
+### Minor Changes
+
+- Add `credentials: { aiGateway: true }` to `Sandbox.create` and `--credentials=ai-gateway` to `create`, `run`, and `sh`, so code in a sandbox can call Vercel AI Gateway as the sandbox's project with no API key inside the sandbox. ([#539](https://github.com/vercel/sandbox/pull/539))
+
+- Add `sandbox.credentials`, the Vercel managed credentials a sandbox has configured, and show them as a "Credentials" row in `sandbox config list`. ([#560](https://github.com/vercel/sandbox/pull/560))
+
+- Stream file uploads in `sandbox cp` to reduce memory use and support streamed uploads in the sandbox mock. ([#549](https://github.com/vercel/sandbox/pull/549))
+
+### Patch Changes
+
+- Stop upload compression when the caller cancels and preserve the original cancellation error. Close discarded responses before retrying buffered uploads. ([#549](https://github.com/vercel/sandbox/pull/549))
+
+## 5.2.0
+
+### Minor Changes
+
+- When the `sandbox` CLI finds no other credential, it uses `VERCEL_TOKEN`, with the team from `VERCEL_ORG_ID` (or `VERCEL_TEAM_ID`) and the project from `VERCEL_PROJECT_ID`, and in CI it exits with an error instead of starting a login. The SDK reads the same three variables where it can't prompt for a login. Setups that authenticate today behave as before. ([#522](https://github.com/vercel/sandbox/pull/522))
+
+- Add support for long-lived, read-only named drives snapshots. ([#529](https://github.com/vercel/sandbox/pull/529))
+
+  Ephemeral, read-only snapshots with `drive.snapshot()` are still supported, but are discarded immediately after unmount.
+  Named snapshots can be preserved for as long as needed and forked back into new writable drives.
+
+  ```ts
+  import { Drive } from "@vercel/drives";
+  import { Sandbox } from "@vercel/sandbox";
+
+  const drive = await Drive.getOrCreate({ name: "cache" });
+  const snapshot = await drive.snapshot({ name: "snapshot-name" });
+
+  await Sandbox.create({
+    mounts: {
+      "/data": snapshot,
+    },
+  });
+  ```
+
+  You can list, delete, or fork drives snapshots into a new writable drive:
+
+  ```ts
+  // Create a read-write fork of a read-only snapshot
+  const newDrive = await snapshot.fork({ name: "snapshot-fork" });
+
+  // Delete a snapshot
+  await snapshot.delete();
+  // List all snapshots of a drive
+  await drive.listSnapshots();
+  ```
+
 ## 5.1.0
 
 ### Minor Changes

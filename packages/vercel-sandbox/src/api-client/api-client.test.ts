@@ -3,8 +3,179 @@ import { APIClient } from "./api-client.js";
 import { APIError, StreamError } from "./api-error.js";
 import { createNdjsonStream } from "../../test-utils/mock-response.js";
 import { z } from "zod";
+import { randomBytes } from "node:crypto";
+import { appendFile, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { gunzipSync } from "node:zlib";
 
 describe("APIClient", () => {
+  it("preserves the timeout error during buffered upload compression", async () => {
+    const controller = new AbortController();
+    const reason = new DOMException("Upload timed out", "TimeoutError");
+    const fetch = vi.fn<typeof globalThis.fetch>();
+    const client = new APIClient({ teamId: "team_123", token: "1234", fetch });
+    const upload = client.writeFiles({
+      sessionId: "sbx_123",
+      cwd: "/",
+      extractDir: "/",
+      files: [{ path: "/file", content: "data" }],
+      signal: controller.signal,
+    });
+
+    controller.abort(reason);
+
+    await expect(upload).rejects.toBe(reason);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("cancels a discarded response when retrying a buffered upload", async () => {
+    const cancel = vi.fn();
+    const fetch = vi.fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(
+        new Response(new ReadableStream({ cancel }), { status: 503 }),
+      )
+      .mockResolvedValueOnce(new Response("{}"));
+    const client = new APIClient({ teamId: "team_123", token: "1234", fetch });
+
+    await client.writeFiles({
+      sessionId: "sbx_123",
+      cwd: "/",
+      extractDir: "/",
+      files: [{ path: "/file", content: "data" }],
+    });
+
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(cancel).toHaveBeenCalledOnce();
+  });
+
+  it("preserves the timeout error while streaming an upload", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "sandbox-upload-"));
+    const localPath = join(directory, "file");
+    const controller = new AbortController();
+    const reason = new DOMException("Upload timed out", "TimeoutError");
+    const fetch = vi.fn<typeof globalThis.fetch>(async (_url, init) => {
+      const reader = (init?.body as ReadableStream<Uint8Array>).getReader();
+      try {
+        await reader.read();
+        controller.abort(reason);
+        await reader.closed;
+        return new Response("{}");
+      } finally {
+        reader.releaseLock();
+      }
+    });
+    const client = new APIClient({ teamId: "team_123", token: "1234", fetch });
+
+    try {
+      await writeFile(localPath, randomBytes(1024 * 1024));
+      await expect(
+        client.writeFiles({
+          sessionId: "sbx_123",
+          cwd: "/",
+          extractDir: "/",
+          files: [{ path: "/file", localPath }],
+          signal: controller.signal,
+        }),
+      ).rejects.toBe(reason);
+      expect(fetch).toHaveBeenCalledTimes(1);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it.each([503, 401])("rebuilds a mixed upload after an early %i", async (status) => {
+    const directory = await mkdtemp(join(tmpdir(), "sandbox-upload-"));
+    const localPath = join(directory, "file");
+    const content = randomBytes(8 * 1024 * 1024);
+    const prefix = new (class {
+      path = "/prefix";
+      size = content.length;
+      get content() {
+        return content;
+      }
+    })();
+    let nonce = "original";
+    const getAuthHeaders = Object.assign(() => ({ dpop: nonce }), {
+      onResponse: (_url: string, headers: Pick<Headers, "get">) => {
+        nonce = headers.get("dpop-nonce") ?? nonce;
+      },
+    });
+    const mockFetch = vi
+      .fn<typeof fetch>(async (_url, init) => {
+        const body = await new Response(init?.body).arrayBuffer();
+        const payload = gunzipSync(new Uint8Array(body));
+        expect(payload.subarray(512, 512 + content.length).equals(content)).toBe(true);
+        expect(new Headers(init?.headers).get("dpop")).toBe(status === 401 ? "updated" : "original");
+        return new Response("{}");
+      })
+      .mockImplementationOnce(async (_url, init) => {
+        const reader = (init?.body as ReadableStream<Uint8Array>).getReader();
+        await reader.read();
+        reader.releaseLock();
+        return new Response(new ReadableStream(), {
+          status,
+          headers: {
+            "www-authenticate": 'DPoP error="use_dpop_nonce"',
+            "dpop-nonce": status === 401 ? "updated" : "original",
+          },
+        });
+      });
+    const client = new APIClient({
+      teamId: "team_123",
+      token: "1234",
+      fetch: mockFetch,
+      getAuthHeaders,
+    });
+
+    try {
+      await writeFile(localPath, content);
+      await client.writeFiles({
+        sessionId: "sbx_123",
+        cwd: "/",
+        extractDir: "/",
+        files: [prefix, { path: "/file", localPath }],
+      });
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+      expect(mockFetch.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  }, 5_000);
+
+  it("streams the declared file size when the source grows mid-upload", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "sandbox-upload-"));
+    const localPath = join(directory, "file");
+    const content = randomBytes(8 * 1024 * 1024);
+    const fetch = vi.fn<typeof globalThis.fetch>(async (_url, init) => {
+      const body = init?.body as ReadableStream<Uint8Array>;
+      const reader = body.getReader();
+      const { value } = await reader.read();
+      reader.releaseLock();
+      await appendFile(localPath, "extra");
+      const chunks = [value!];
+      for await (const chunk of body) chunks.push(chunk);
+      const payload = gunzipSync(Buffer.concat(chunks));
+      expect(payload.subarray(512, 512 + content.length).equals(content)).toBe(
+        true,
+      );
+      expect(payload.length).toBe(512 + content.length + 1024);
+      return new Response("{}");
+    });
+    try {
+      await writeFile(localPath, content);
+      await new APIClient({ teamId: "team_123", token: "1234", fetch }).writeFiles({
+        sessionId: "sbx_123",
+        cwd: "/",
+        extractDir: "/",
+        files: [{ path: "/file", localPath }],
+      });
+      expect(fetch).toHaveBeenCalledTimes(1);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
   describe("getLogs", () => {
     let client: APIClient;
     let mockFetch: ReturnType<typeof vi.fn>;
