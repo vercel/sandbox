@@ -95,6 +95,11 @@ RUN npm install -g \
     npm install -g --ignore-scripts "@earendil-works/pi-coding-agent@${PI_VERSION}" && \
     npm cache clean --force
 
+# Vercel CLI.
+ARG VERCEL_CLI_VERSION
+RUN npm install -g "vercel@${VERCEL_CLI_VERSION}" && \
+    npm cache clean --force
+
 RUN chown -R ubuntu:ubuntu /vercel
 
 ENV HOME=/vercel
@@ -132,4 +137,5 @@ RUN node --version && \
     claude --version && \
     codex --version && \
     pi --version && \
-    fx --version
+    fx --version && \
+    vercel --version
