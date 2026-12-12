@@ -21,7 +21,7 @@ contains, change the value there.
 | Input                                                          | Pinned by                                                                          |
 | -------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | Base images (`ubuntu`, `archlinux`, `amazonlinux`, `oven/bun`) | Versioned tag and digest                                                           |
-| Tools (pnpm, uv, gh, coding agents, Node.js, fx)               | Exact version                                                                      |
+| Tools (pnpm, uv, gh, vercel, coding agents, Node.js, fx)       | Exact version                                                                      |
 | `yay`                                                          | `YAY_BIN_COMMIT`, a commit of the `yay-bin` AUR package                            |
 | Ubuntu packages                                                | `UBUNTU_SNAPSHOT`, a [snapshot.ubuntu.com](https://snapshot.ubuntu.com/) timestamp |
 | Packages pacman installs on Arch                               | Not pinned: Arch is a rolling release, so `pacman -Syu` installs current versions  |

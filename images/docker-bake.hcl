@@ -114,6 +114,10 @@ variable "FX_VERSION" {
   default = "0.0.18"
 }
 
+variable "VERCEL_CLI_VERSION" {
+  default = "69.1.0"
+}
+
 variable "YAY_BIN_COMMIT" {
   default = "a2812a593d4017a657bbedf98761db78072b5e4c"
 }
@@ -224,6 +228,7 @@ target "universal" {
     PYTHON_VERSION      = "3.14"
     UBUNTU_SNAPSHOT     = UBUNTU_SNAPSHOT
     UV_VERSION          = UV_VERSION
+    VERCEL_CLI_VERSION  = VERCEL_CLI_VERSION
   }
 }
 

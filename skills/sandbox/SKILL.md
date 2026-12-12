@@ -1029,7 +1029,7 @@ const result = await sandbox.runCommand({
 ## System Packages
 
 The default image includes Node.js 24, Bun, Python 3.14, pnpm, uv, Git, GitHub
-CLI, coding agents, and common development and debugging utilities.
+CLI, Vercel CLI, coding agents, and common development and debugging utilities.
 
 Install additional packages with sudo:
 
