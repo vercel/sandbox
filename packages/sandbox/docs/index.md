@@ -154,6 +154,7 @@ Flags:
     --silent             Don't write sandbox name to stdout [optional]
     --connect            Start an interactive shell session after creating the sandbox [optional]
     --sudo               Give extended privileges to the command. [optional]
+    --quiet              Do not print the sandbox creation summary or echo the command. [optional]
     --interactive, -i    Run the command in a secure interactive shell [optional]
     --no-extend-timeout  Do not extend the sandbox timeout while running an interactive command. Only affects interactive executions. [optional]
     --tty, -t            Allocate a tty for an interactive command. This is a no-op. [optional]
@@ -433,6 +434,7 @@ Arguments:
 Flags:
 
     --sudo               Give extended privileges to the command. [optional]
+    --quiet              Do not echo the command to stderr. [optional]
     --interactive, -i    Run the command in a secure interactive shell [optional]
     --no-extend-timeout  Do not extend the sandbox timeout while running an interactive command. Only affects interactive executions. [optional]
     --detach             Start the command and print its ID without waiting for it to finish. [optional]

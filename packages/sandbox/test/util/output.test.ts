@@ -1,5 +1,23 @@
+import { chalkStderr } from "chalk";
+import { describe, test, expect, vi } from "vitest";
 import { formatBytes } from "../../src/util/output.ts";
-import { describe, test, expect } from "vitest";
+import { printCommand } from "../../src/util/print-command.ts";
+
+test("the command echo follows stderr color support and NO_COLOR", () => {
+  const previousLevel = chalkStderr.level;
+  try {
+    vi.stubEnv("NO_COLOR", "");
+    chalkStderr.level = 0;
+    expect(printCommand("node", ["-v"])).toBe("$ node -v");
+    chalkStderr.level = 1;
+    expect(printCommand("node", ["-v"])).toContain("\u001b[");
+    vi.stubEnv("NO_COLOR", "1");
+    expect(printCommand("node", ["-v"])).toBe("$ node -v");
+  } finally {
+    chalkStderr.level = previousLevel;
+    vi.unstubAllEnvs();
+  }
+});
 
 describe("formatBytes", () => {
   test("labels 1024-based values with binary units", () => {

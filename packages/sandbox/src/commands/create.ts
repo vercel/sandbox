@@ -295,6 +295,7 @@ export const create = cmd.command({
             : defaultShell),
           scope,
           asSudo: false,
+          quiet: false,
           cwd: undefined,
           skipExtendingTimeout: false,
           envVars: launcher ? { ...launcher.env, ...envVars } : {},
