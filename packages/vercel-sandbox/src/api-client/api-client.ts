@@ -199,14 +199,9 @@ export class APIClient extends BaseClient {
     this.teamId = params.teamId;
     this.isJwtToken = false;
 
-    // Treat tokens sent to a custom baseUrl as opaque and never silently
-    // refresh them via `@vercel/oidc` (nor trust their unverified JWT claims).
-    // A custom endpoint may issue its own JWT that happens to carry `owner_id`
-    // or `project_id`; reading those claims would let the token override the
-    // caller's `teamId`, and refreshing it would replace the endpoint's token
-    // with ambient Vercel OIDC credentials from this machine and send them to
-    // a server that is not Vercel. Refresh also does not apply when
-    // `getAuthHeaders` authenticates each request directly.
+    // Treat tokens for custom endpoints as opaque: never decode their claims
+    // or refresh them via Vercel OIDC, or we could override teamId or swap in
+    // this machine's Vercel credentials. Same when getAuthHeaders is used.
     const claims =
       params.getAuthHeaders || isCustomBaseUrl(baseUrl)
         ? null

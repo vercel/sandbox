@@ -59,12 +59,9 @@ export class VercelOidcContextError extends Error {
 }
 
 function getCustomEndpointCredentials(resolvedBaseUrl: string): Credentials {
-  // Only read credentials that were explicitly placed into this process's
-  // runtime context or environment (`VERCEL_OIDC_TOKEN` via the sync lookup,
-  // or `VERCEL_TOKEN` with team and project IDs). Never call the async
-  // `getVercelOidcToken()`, which falls back to reading `.vercel/project.json`,
-  // on-disk token caches, or stored Vercel CLI login to mint a token belonging
-  // to the developer's Vercel account.
+  // Only use credentials explicitly passed via the runtime context or env vars.
+  // Never call async getVercelOidcToken(), which falls back to .vercel/ project
+  // links, on-disk token caches, or stored CLI logins.
   try {
     const token = getVercelOidcTokenSync();
     return getCredentialsFromOIDCToken(token);
@@ -85,8 +82,6 @@ async function getVercelToken(opts: {
   baseUrl?: string;
 }): Promise<Credentials> {
   const resolvedBaseUrl = resolveBaseUrl(opts.baseUrl);
-  // A custom endpoint must never receive ambient Vercel credentials discovered
-  // from `.vercel/` project links, on-disk OIDC caches, or stored CLI logins.
   if (isCustomBaseUrl(resolvedBaseUrl)) {
     return getCustomEndpointCredentials(resolvedBaseUrl);
   }
