@@ -1,6 +1,7 @@
 import {
   BaseClient,
   parseOrThrow,
+  resolveBaseUrl,
   type Parsed,
   type RequestParams,
 } from "./base-client.js";
@@ -154,6 +155,12 @@ function decodeUnverifiedToken(token: string): Claims | null {
 }
 
 export interface WithFetchOptions {
+  /**
+   * Base URL for Sandbox API requests (for example, a local sandbox daemon or
+   * reverse proxy). Defaults to `process.env.VERCEL_SANDBOX_API_URL` when set,
+   * otherwise `"https://api.vercel.com"`.
+   */
+  baseUrl?: string;
   fetch?: typeof globalThis.fetch;
   /**
    * Builds the headers that authenticate each API request, retries included,
@@ -180,7 +187,7 @@ export class APIClient extends BaseClient {
   }) {
     super({
       // Call the API host directly: `vercel.com/api` adds an extra edge hop.
-      baseUrl: params.baseUrl ?? "https://api.vercel.com",
+      baseUrl: resolveBaseUrl(params.baseUrl),
       token: params.token,
       debug: false,
       fetch: params.fetch,

@@ -12,8 +12,12 @@ import { formatApiError } from "./util/format-error";
 import { telemetry } from "./telemetry";
 import { detectAgentName } from "./telemetry/agent";
 
+const VERCEL_API_BASE_URL = "https://api.vercel.com";
+
 /**
- * A {@link Sandbox} wrapper that adds user-agent headers and error handling.
+ * A {@link Sandbox} wrapper that adds user-agent headers, pins the Vercel API
+ * origin so project `.env` files cannot redirect stored CLI credentials, and
+ * normalizes errors.
  */
 export const sandboxClient: Pick<
   typeof Sandbox,
@@ -22,49 +26,75 @@ export const sandboxClient: Pick<
   get: (params) =>
     withErrorHandling(async () => {
       updateScope(params);
-      const sandbox = await Sandbox.get({ ...requestOptions(params), resume: false, ...params });
+      const sandbox = await Sandbox.get({
+        ...requestOptions(params),
+        resume: false,
+        ...params,
+        baseUrl: VERCEL_API_BASE_URL,
+      });
       trackSession(sandbox, "attached");
       return sandbox;
     }),
   create: (params) =>
     withErrorHandling(async () => {
       updateScope(params);
-      const sandbox = await Sandbox.create({ ...requestOptions(params), ...params });
+      const sandbox = await Sandbox.create({
+        ...requestOptions(params),
+        ...params,
+        baseUrl: VERCEL_API_BASE_URL,
+      });
       trackSession(sandbox, "created");
       return sandbox;
     }),
   fork: (params) =>
     withErrorHandling(async () => {
       updateScope(params);
-      const sandbox = await Sandbox.fork({ ...requestOptions(params), ...params });
+      const sandbox = await Sandbox.fork({
+        ...requestOptions(params),
+        ...params,
+        baseUrl: VERCEL_API_BASE_URL,
+      });
       trackSession(sandbox, "created");
       return sandbox;
     }),
   list: (params) =>
     withErrorHandling(() => {
       updateScope(params);
-      return Sandbox.list({ ...requestOptions(params), ...params } as typeof params);
+      return Sandbox.list({
+        ...requestOptions(params),
+        ...params,
+        baseUrl: VERCEL_API_BASE_URL,
+      } as typeof params);
     }),
 };
 
-export const snapshotClient: Pick<
-  typeof Snapshot,
-  "get" | "list" | "tree"
-> = {
+export const snapshotClient: Pick<typeof Snapshot, "get" | "list" | "tree"> = {
   list: (params) =>
     withErrorHandling(() => {
       updateScope(params);
-      return Snapshot.list({ ...requestOptions(params), ...params });
+      return Snapshot.list({
+        ...requestOptions(params),
+        ...params,
+        baseUrl: VERCEL_API_BASE_URL,
+      });
     }),
   get: (params) =>
     withErrorHandling(() => {
       updateScope(params);
-      return Snapshot.get({ ...authOptions(params), ...params });
+      return Snapshot.get({
+        ...authOptions(params),
+        ...params,
+        baseUrl: VERCEL_API_BASE_URL,
+      });
     }),
   tree: (params) =>
     withErrorHandling(() => {
       updateScope(params);
-      return Snapshot.tree({ ...requestOptions(params), ...params });
+      return Snapshot.tree({
+        ...requestOptions(params),
+        ...params,
+        baseUrl: VERCEL_API_BASE_URL,
+      });
     }),
 };
 
