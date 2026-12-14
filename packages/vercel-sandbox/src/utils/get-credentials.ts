@@ -72,11 +72,11 @@ async function getVercelToken(opts: {
     });
     return getCredentialsFromOIDCToken(token);
   } catch (error) {
+    const { token, teamId, projectId } = getEnvironmentCredentials();
+    if (token && teamId && projectId) {
+      return { token, teamId, projectId };
+    }
     if (!shouldPromptForCredentials()) {
-      const { token, teamId, projectId } = getEnvironmentCredentials();
-      if (token && teamId && projectId) {
-        return { token, teamId, projectId };
-      }
       if (process.env.VERCEL_URL) {
         throw new VercelOidcContextError(error);
       } else {
@@ -85,7 +85,7 @@ async function getVercelToken(opts: {
     }
     if (customBaseUrl) {
       throw new Error(
-        `Cannot use stored Vercel CLI credentials or interactive login with custom baseUrl "${resolvedBaseUrl}". Provide explicit credentials or set VERCEL_OIDC_TOKEN.`,
+        `Cannot use stored Vercel CLI credentials or interactive login with custom baseUrl "${resolvedBaseUrl}". Provide explicit credentials, or set VERCEL_OIDC_TOKEN or VERCEL_TOKEN (with VERCEL_ORG_ID/VERCEL_TEAM_ID and VERCEL_PROJECT_ID).`,
       );
     }
     return await cachedGenerateCredentials(opts);
@@ -98,12 +98,12 @@ async function getVercelToken(opts: {
  *
  * 1. By passing an object with the `teamId`, `token`, and `projectId` properties.
  * 2. By using an environment variable VERCEL_OIDC_TOKEN.
- * 3. Where the SDK can't prompt for a login, such as in CI, by using the
- *    environment variables VERCEL_TOKEN, VERCEL_ORG_ID (or VERCEL_TEAM_ID),
- *    and VERCEL_PROJECT_ID.
+ * 3. By using the environment variables VERCEL_TOKEN, VERCEL_ORG_ID (or
+ *    VERCEL_TEAM_ID), and VERCEL_PROJECT_ID.
  *
  * Earlier methods take precedence over later ones. If none of them provides
- * credentials, an error is thrown.
+ * credentials, an error is thrown (or, in interactive local terminals against
+ * Vercel's API, the SDK prompts to log in).
  */
 export async function getCredentials(params?: unknown): Promise<Credentials> {
   const credentials = getCredentialsFromParams(params ?? {});
