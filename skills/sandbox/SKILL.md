@@ -727,6 +727,10 @@ await sandbox.update({
 
 ## Deleting a Sandbox
 
+`delete()` is synchronous, like `stop()`: it blocks until the current session
+has stopped and released its attached drives, so the same drive can be mounted
+on a new sandbox right away. Unlike `stop()`, it doesn't snapshot the session.
+
 ```typescript
 // Permanently remove a sandbox. Its snapshots are kept until they expire.
 await sandbox.delete();
