@@ -1,4 +1,4 @@
-import { getVercelOidcToken } from "@vercel/oidc";
+import { getVercelOidcToken, getVercelOidcTokenSync } from "@vercel/oidc";
 import { decodeBase64Url } from "./decode-base64-url.js";
 import { z } from "zod";
 import {
@@ -58,13 +58,39 @@ export class VercelOidcContextError extends Error {
   }
 }
 
+function getCustomEndpointCredentials(resolvedBaseUrl: string): Credentials {
+  // Only read credentials that were explicitly placed into this process's
+  // runtime context or environment (`VERCEL_OIDC_TOKEN` via the sync lookup,
+  // or `VERCEL_TOKEN` with team and project IDs). Never call the async
+  // `getVercelOidcToken()`, which falls back to reading `.vercel/project.json`,
+  // on-disk token caches, or stored Vercel CLI login to mint a token belonging
+  // to the developer's Vercel account.
+  try {
+    const token = getVercelOidcTokenSync();
+    return getCredentialsFromOIDCToken(token);
+  } catch {
+    const { token, teamId, projectId } = getEnvironmentCredentials();
+    if (token && teamId && projectId) {
+      return { token, teamId, projectId };
+    }
+    throw new Error(
+      `Cannot use stored Vercel CLI credentials or interactive login with custom baseUrl "${resolvedBaseUrl}". Provide explicit credentials, or set VERCEL_OIDC_TOKEN or VERCEL_TOKEN (with VERCEL_ORG_ID/VERCEL_TEAM_ID and VERCEL_PROJECT_ID).`,
+    );
+  }
+}
+
 async function getVercelToken(opts: {
   teamId?: string;
   projectId?: string;
   baseUrl?: string;
 }): Promise<Credentials> {
   const resolvedBaseUrl = resolveBaseUrl(opts.baseUrl);
-  const customBaseUrl = isCustomBaseUrl(resolvedBaseUrl);
+  // A custom endpoint must never receive ambient Vercel credentials discovered
+  // from `.vercel/` project links, on-disk OIDC caches, or stored CLI logins.
+  if (isCustomBaseUrl(resolvedBaseUrl)) {
+    return getCustomEndpointCredentials(resolvedBaseUrl);
+  }
+
   try {
     const token = await getVercelOidcToken({
       team: opts.teamId,
@@ -82,11 +108,6 @@ async function getVercelToken(opts: {
       } else {
         throw new LocalOidcContextError(error);
       }
-    }
-    if (customBaseUrl) {
-      throw new Error(
-        `Cannot use stored Vercel CLI credentials or interactive login with custom baseUrl "${resolvedBaseUrl}". Provide explicit credentials, or set VERCEL_OIDC_TOKEN or VERCEL_TOKEN (with VERCEL_ORG_ID/VERCEL_TEAM_ID and VERCEL_PROJECT_ID).`,
-      );
     }
     return await cachedGenerateCredentials(opts);
   }
