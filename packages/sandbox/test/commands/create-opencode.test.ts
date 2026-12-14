@@ -84,6 +84,7 @@ describe("create opencode", () => {
         project: "proj",
       }),
       asSudo: false,
+      quiet: false,
       skipExtendingTimeout: false,
       envVars: { OPENCODE_DISABLE_AUTOUPDATE: "true" },
       interactive: true,

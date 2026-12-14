@@ -47,13 +47,13 @@ afterAll(() => {
 });
 
 function run(args: string[]) {
-  const result = spawnSync(process.execPath, args, {
+  const { status, stdout, stderr } = spawnSync(process.execPath, args, {
     cwd: outRoot,
     env,
     encoding: "utf8",
     timeout: 30_000,
   });
-  return { status: result.status, output: result.stdout + result.stderr };
+  return { status, stdout, stderr, output: stdout + stderr };
 }
 
 describe("built package", () => {
@@ -94,6 +94,54 @@ describe("built package", () => {
     expect(output).toContain("vercel sandbox config network-policy");
     expect(output).toContain("--request-header");
     expect(status).toBe(0);
+  });
+
+  describe("command output", () => {
+    beforeAll(() => {
+      // Stub only the SDK so the CLI writes to real, separate streams.
+      writeFileSync(
+        path.join(outRoot, "exec.mjs"),
+        String.raw`
+          import { Sandbox } from "@vercel/sandbox";
+          import { createApp } from "./dist/index.mjs";
+
+          Sandbox.get = Sandbox.create = async () => ({
+            name: "box", interactivePort: 8443, region: "iad1", routes: [],
+            async runCommand({ cmd, args, stdout, stderr }) {
+              stdout.write(JSON.stringify([cmd, ...args]) + "\n");
+              stderr.write("child stderr\n");
+              return { exitCode: 42 };
+            },
+          });
+          const app = createApp({ appName: "vercel sandbox", withoutAuth: false });
+          await app.run(process.argv.slice(2));
+        `,
+      );
+    });
+
+    test.each([
+      { argv: ["exec", "box"], echo: true },
+      { argv: ["exec", "--quiet", "box"], echo: false },
+      { argv: ["run", "--silent"], echo: true },
+      { argv: ["run", "--quiet"], echo: false },
+      { argv: ["run", "--quiet", "--name=box"], echo: false },
+    ])("preserves streams and exit code for $argv", ({ argv, echo }) => {
+      const { status, stdout, stderr } = run([
+        "exec.mjs",
+        ...argv,
+        "--token=tok",
+        "--scope=team",
+        "--project=proj",
+        "--",
+        "probe",
+        "--quiet",
+      ]);
+
+      expect(status).toBe(42);
+      expect(stdout).toBe('["probe","--quiet"]\n');
+      const prefix = echo ? "$ probe --quiet\n" : "";
+      expect(stderr).toBe(`${prefix}child stderr\n`);
+    });
   });
 
   test("the sandbox binary still runs", () => {
