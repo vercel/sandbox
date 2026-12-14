@@ -83,21 +83,18 @@ RUN npm install -g "pnpm@${PNPM_VERSION}" && \
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/
 RUN ln -s bun /usr/local/bin/bunx
 
-# Coding agents.
+# Coding agents and the Vercel CLI.
 ARG CLAUDE_CODE_VERSION
 ARG CODEX_VERSION
 ARG OPENCODE_VERSION
 ARG PI_VERSION
+ARG VERCEL_CLI_VERSION
 RUN npm install -g \
       "opencode-ai@${OPENCODE_VERSION}" \
       "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
-      "@openai/codex@${CODEX_VERSION}" && \
+      "@openai/codex@${CODEX_VERSION}" \
+      "vercel@${VERCEL_CLI_VERSION}" && \
     npm install -g --ignore-scripts "@earendil-works/pi-coding-agent@${PI_VERSION}" && \
-    npm cache clean --force
-
-# Vercel CLI.
-ARG VERCEL_CLI_VERSION
-RUN npm install -g "vercel@${VERCEL_CLI_VERSION}" && \
     npm cache clean --force
 
 RUN chown -R ubuntu:ubuntu /vercel
