@@ -228,6 +228,7 @@ Options:
       pair    = { "key"?: matcher, "value"?: matcher }
     A domain may use "*" wildcards like --allowed-domain. An empty rule list allows the domain with no rules. Rules on a domain run in order and the first match wins; a rule without "match" matches every request. Methods in one list are ORed; query-string and header pairs are ANDed.
     Example: {"allow":{"*":[],"registry.npmjs.org":[{"match":{"method":["GET","HEAD"]},"transform":[{"headers":{"authorization":"Bearer ..."}}]}]}} [optional]
+    --channel <CHANNEL>                                Choose the fx release channel: stable (default), latest (same as stable), or dev. [optional]
 
 Flags:
 

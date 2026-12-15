@@ -53,8 +53,20 @@ Agent shortcuts require an interactive terminal and use the universal image.
 Omit `--image` and `--snapshot`. Authenticate with the agent inside
 the sandbox, or pass credentials explicitly with `--env`.
 
-For fx, choose a sign-in option on first launch, or pass an exported AI Gateway
-API key:
+`sandbox create fx` updates fx to the latest stable release before launch. If
+that update fails, the CLI warns you and starts the installed version. To skip
+the automatic update, pass `--env FX_AUTO_UPGRADE=0`.
+
+To require a specific channel, use `--channel`. If the update fails, the CLI
+won't open fx on a different version.
+
+```bash
+sandbox create fx --channel latest # Latest stable release
+sandbox create fx --channel stable # Same as latest
+sandbox create fx --channel dev    # Latest development build
+```
+
+Choose a sign-in option on first launch, or pass an exported AI Gateway API key:
 
 ```bash
 sandbox create fx --env AI_GATEWAY_API_KEY

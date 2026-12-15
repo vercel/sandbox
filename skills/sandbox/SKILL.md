@@ -1308,6 +1308,11 @@ Agent shortcuts use the universal image and require an interactive terminal.
 Do not combine them with `--image` or `--snapshot`. Configure
 authentication for the agent separately from `sandbox login`.
 
+`sandbox create fx` updates to the latest stable release before launch and uses
+the installed version if the update fails. Use `--channel dev` for the latest
+development build, or `--channel stable` (alias `latest`) to require the latest
+stable release. An explicit channel stops launch if the update fails.
+
 For fx, choose a sign-in option on first launch or pass an exported AI Gateway
 API key with `sandbox create fx --env AI_GATEWAY_API_KEY`. The shortcut preserves
 fx's default permissions. fx can update itself inside the sandbox, so its version
