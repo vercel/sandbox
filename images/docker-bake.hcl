@@ -19,15 +19,15 @@ variable "UBUNTU_IMAGE" {
 }
 
 variable "UBUNTU_SNAPSHOT" {
-  default = "20261208T060000Z"
+  default = "20261215T060000Z"
 }
 
 variable "ARCH_IMAGE" {
-  default = "archlinux:base-20261206.0.635019@sha256:7ce4d7b3fadf988721f261c0905557907eaa30f6edc3ada279b0515cdfe567bc"
+  default = "archlinux:base-20261213.0.638843@sha256:41533ff3bb032b592d715e3b9cb77853bb2135778af096eb618cec6e80eac08c"
 }
 
 variable "AMAZONLINUX_IMAGE" {
-  default = "amazonlinux:2023.12.20261127.0@sha256:3d8551cc614021b91b8079a8924cc32b8e95c556da686740db2ac38dec438987"
+  default = "amazonlinux:2023.12.20261209.0@sha256:0b8460a39462f1efd41152593a6aa68e48b6a203fe45784196656c0792bba11f"
 }
 
 variable "BUN_IMAGE" {
@@ -59,19 +59,19 @@ variable "PYTHON_VERSIONS" {
 }
 
 variable "PNPM_VERSION" {
-  default = "11.29.0"
+  default = "11.29.1"
 }
 
 variable "AL_PNPM_VERSION" {
-  default = "10.34.9"
+  default = "10.34.10"
 }
 
 variable "UV_VERSION" {
-  default = "0.13.13"
+  default = "0.13.15"
 }
 
 variable "PIP_VERSION" {
-  default = "26.3"
+  default = "26.3.1"
 }
 
 variable "SETUPTOOLS_VERSION" {
@@ -91,15 +91,15 @@ variable "AL_GIT_VERSION" {
 }
 
 variable "GH_VERSION" {
-  default = "2.106.1"
+  default = "2.107.0"
 }
 
 variable "CLAUDE_CODE_VERSION" {
-  default = "2.1.339"
+  default = "2.1.347"
 }
 
 variable "CODEX_VERSION" {
-  default = "0.174.0"
+  default = "0.177.4"
 }
 
 variable "OPENCODE_VERSION" {
@@ -107,15 +107,15 @@ variable "OPENCODE_VERSION" {
 }
 
 variable "PI_VERSION" {
-  default = "1.8.0"
+  default = "1.10.0"
 }
 
 variable "FX_VERSION" {
-  default = "0.0.18"
+  default = "0.0.20"
 }
 
 variable "VERCEL_CLI_VERSION" {
-  default = "69.1.0"
+  default = "69.2.0"
 }
 
 variable "YAY_BIN_COMMIT" {
