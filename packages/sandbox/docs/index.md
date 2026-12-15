@@ -123,9 +123,11 @@ Options:
     --credentials-file <FILE>                          Read the whole credentials request from a JSON file (use - for stdin). Use it for requests the other options cannot express, such as several repositories. Nothing is cloned into the sandbox. Cannot be combined with the other credentials options. (experimental)
     The file holds the SDK's credentials option as JSON. Keys marked ? are optional; unknown keys are rejected.
       credentials = { "npm"?: true, "github"?: [grant, ...] }
-      grant       = { "repositories": ["<OWNER/REPOSITORY>", ...], "actions": ["<action>", ...],
+      grant       = { "repositories"?: ["<OWNER/REPOSITORY>", ...], "actions": ["<action>", ...],
                       "actAs"?: "<GitHub username>" | "<numeric GitHub user ID>" }
     Each grant gives its actions on its repositories. Actions use their full names, as listed for --credentials-github-actions.
+    In the SDK, "repositories" defaults to the repository identified in source.url.
+    With --credentials-file, list repositories explicitly because the CLI does not set source.url.
     Example: {"github":[{"repositories":["acme/web"],"actions":["git:write","github:pull-request:create"],"actAs":"octocat"}]} [optional]
     --snapshot-expiration <DURATION|none>              Default snapshot expiration. Use "none" or 0 for no expiration. Example: 7d, 30d [optional]
     --keep-last-snapshots <COUNT>                      Keep only the N most recent snapshots of this sandbox (1-10). [optional]
@@ -214,9 +216,11 @@ Options:
     --credentials-file <FILE>                          Read the whole credentials request from a JSON file (use - for stdin). Use it for requests the other options cannot express, such as several repositories. Nothing is cloned into the sandbox. Cannot be combined with the other credentials options. (experimental)
     The file holds the SDK's credentials option as JSON. Keys marked ? are optional; unknown keys are rejected.
       credentials = { "npm"?: true, "github"?: [grant, ...] }
-      grant       = { "repositories": ["<OWNER/REPOSITORY>", ...], "actions": ["<action>", ...],
+      grant       = { "repositories"?: ["<OWNER/REPOSITORY>", ...], "actions": ["<action>", ...],
                       "actAs"?: "<GitHub username>" | "<numeric GitHub user ID>" }
     Each grant gives its actions on its repositories. Actions use their full names, as listed for --credentials-github-actions.
+    In the SDK, "repositories" defaults to the repository identified in source.url.
+    With --credentials-file, list repositories explicitly because the CLI does not set source.url.
     Example: {"github":[{"repositories":["acme/web"],"actions":["git:write","github:pull-request:create"],"actAs":"octocat"}]} [optional]
     --snapshot-expiration <DURATION|none>              Default snapshot expiration. Use "none" or 0 for no expiration. Example: 7d, 30d [optional]
     --keep-last-snapshots <COUNT>                      Keep only the N most recent snapshots of this sandbox (1-10). [optional]
@@ -323,9 +327,11 @@ Options:
     --credentials-file <FILE>                          Read the whole credentials request from a JSON file (use - for stdin). Use it for requests the other options cannot express, such as several repositories. Nothing is cloned into the sandbox. Cannot be combined with the other credentials options. (experimental)
     The file holds the SDK's credentials option as JSON. Keys marked ? are optional; unknown keys are rejected.
       credentials = { "npm"?: true, "github"?: [grant, ...] }
-      grant       = { "repositories": ["<OWNER/REPOSITORY>", ...], "actions": ["<action>", ...],
+      grant       = { "repositories"?: ["<OWNER/REPOSITORY>", ...], "actions": ["<action>", ...],
                       "actAs"?: "<GitHub username>" | "<numeric GitHub user ID>" }
     Each grant gives its actions on its repositories. Actions use their full names, as listed for --credentials-github-actions.
+    In the SDK, "repositories" defaults to the repository identified in source.url.
+    With --credentials-file, list repositories explicitly because the CLI does not set source.url.
     Example: {"github":[{"repositories":["acme/web"],"actions":["git:write","github:pull-request:create"],"actAs":"octocat"}]} [optional]
     --snapshot-expiration <DURATION|none>              Default snapshot expiration. Use "none" or 0 for no expiration. Example: 7d, 30d [optional]
     --keep-last-snapshots <COUNT>                      Keep only the N most recent snapshots of this sandbox (1-10). [optional]

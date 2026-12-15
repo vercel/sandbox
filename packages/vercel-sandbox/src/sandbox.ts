@@ -239,8 +239,9 @@ export interface SandboxCredentials {
 export interface SandboxGitHubCredential {
   /**
    * Repositories the actions apply to, each as `owner/repository`.
+   * Defaults to the repository identified in `source.url`.
    */
-  repositories: string[];
+  repositories?: string[];
   /**
    * Everything the sandbox may do on the repositories.
    */

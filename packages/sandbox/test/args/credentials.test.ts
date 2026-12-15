@@ -177,6 +177,15 @@ describe("readCredentialsFile", () => {
     });
   });
 
+  test("leaves repositories absent when a GitHub grant omits them", async () => {
+    await expect(
+      readCredentialsFile(
+        "credentials.json",
+        reader('{"github":[{"actions":["git:read"]}]}'),
+      ),
+    ).resolves.toStrictEqual({ github: [{ actions: ["git:read"] }] });
+  });
+
   test("accepts an empty github list, which grants no repository access", async () => {
     await expect(
       readCredentialsFile("credentials.json", reader('{"github":[]}')),
@@ -197,6 +206,7 @@ describe("readCredentialsFile", () => {
           "two words": true,
         },
         { repositories: [], actions: [] },
+        { repositories: null },
       ],
     };
     const message = await failure(
@@ -219,6 +229,8 @@ describe("readCredentialsFile", () => {
         "  github[0].actAs: must be a GitHub username or a numeric user ID",
         "  github[1].repositories: must not be empty",
         "  github[1].actions: must not be empty",
+        "  github[2].repositories: must be a list",
+        "  github[2].actions: must be a list",
         SHAPE_HINT,
       ].join("\n"),
     );
