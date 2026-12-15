@@ -222,6 +222,7 @@ const sandbox = await Sandbox.create({
 - `actAs` chooses the GitHub account, as a numeric user ID or `"@username"`. When omitted, the API uses the GitHub account connected to the Vercel user who creates the sandbox, and creation fails if there is none. A caller that is not a user, such as a project OIDC token, must pass `actAs`.
 - Combine with npm: `credentials: { npm: true, github: [...] }`.
 - CLI: `sandbox create --credentials=github` inside a clone of the repository. Add `--credentials-github-repository OWNER/REPOSITORY`, `--credentials-github-actions`, or `--credentials-github-act-as` to change the repository, the actions, or the account.
+- For tasks that may take over an hour, [extend the running session](#long-running-tasks-with-git-access).
 
 ### From Tarball
 
@@ -965,6 +966,16 @@ const sandbox = await Sandbox.create({
 await sandbox.extendTimeout(ms("5m"));
 // New total: 15 minutes
 ```
+
+### Long-running tasks with Git access
+
+When you request a `git:` action, set the initial timeout to at most one hour on Pro or Enterprise (`timeout: ms("1h")` or `--timeout 1h`). On Hobby the entire session is limited to 45 minutes. The Git limit doesn't apply to GitHub API actions alone.
+
+If the task duration is unknown, have the calling app check the deadline while the task runs. With 20 minutes left, add 30 minutes using `await sandbox.currentSession().extendTimeout(ms("30m"))` or `sandbox extend my-sandbox 30m`. That leaves 50 minutes. Repeat until the task finishes or the deadline reaches 24 hours from session start on Pro or Enterprise.
+
+For sessions with Git credential refresh, the API rejects deadlines more than one hour from the call. Extending past the first hour triggers a background refresh of Git read credentials. A successful extension doesn't guarantee a successful refresh. Custom injection, forwarding, or response rules prevent refresh on extension.
+
+For longer tasks, save progress to disk before the deadline. Resume the same persistent sandbox by name and restart the task from that checkpoint. Only the filesystem carries over between sessions.
 
 ## Authentication
 
