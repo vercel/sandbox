@@ -1,4 +1,4 @@
-import { getVercelOidcToken } from "@vercel/oidc";
+import { getVercelOidcToken, getVercelOidcTokenSync } from "@vercel/oidc";
 import { decodeBase64Url } from "./decode-base64-url.js";
 import { z } from "zod";
 import {
@@ -58,13 +58,34 @@ export class VercelOidcContextError extends Error {
   }
 }
 
+function getCustomEndpointCredentials(resolvedBaseUrl: string): Credentials {
+  // Only use credentials explicitly passed via the runtime context or env vars.
+  // Never call async getVercelOidcToken(), which falls back to .vercel/ project
+  // links, on-disk token caches, or stored CLI logins.
+  try {
+    const token = getVercelOidcTokenSync();
+    return getCredentialsFromOIDCToken(token);
+  } catch {
+    const { token, teamId, projectId } = getEnvironmentCredentials();
+    if (token && teamId && projectId) {
+      return { token, teamId, projectId };
+    }
+    throw new Error(
+      `Cannot use stored Vercel CLI credentials or interactive login with custom baseUrl "${resolvedBaseUrl}". Provide explicit credentials, or set VERCEL_OIDC_TOKEN or VERCEL_TOKEN (with VERCEL_ORG_ID/VERCEL_TEAM_ID and VERCEL_PROJECT_ID).`,
+    );
+  }
+}
+
 async function getVercelToken(opts: {
   teamId?: string;
   projectId?: string;
   baseUrl?: string;
 }): Promise<Credentials> {
   const resolvedBaseUrl = resolveBaseUrl(opts.baseUrl);
-  const customBaseUrl = isCustomBaseUrl(resolvedBaseUrl);
+  if (isCustomBaseUrl(resolvedBaseUrl)) {
+    return getCustomEndpointCredentials(resolvedBaseUrl);
+  }
+
   try {
     const token = await getVercelOidcToken({
       team: opts.teamId,
@@ -82,11 +103,6 @@ async function getVercelToken(opts: {
       } else {
         throw new LocalOidcContextError(error);
       }
-    }
-    if (customBaseUrl) {
-      throw new Error(
-        `Cannot use stored Vercel CLI credentials or interactive login with custom baseUrl "${resolvedBaseUrl}". Provide explicit credentials, or set VERCEL_OIDC_TOKEN or VERCEL_TOKEN (with VERCEL_ORG_ID/VERCEL_TEAM_ID and VERCEL_PROJECT_ID).`,
-      );
     }
     return await cachedGenerateCredentials(opts);
   }

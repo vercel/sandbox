@@ -1,5 +1,6 @@
 import {
   BaseClient,
+  isCustomBaseUrl,
   parseOrThrow,
   resolveBaseUrl,
   type Parsed,
@@ -185,9 +186,10 @@ export class APIClient extends BaseClient {
     fetch?: typeof globalThis.fetch;
     getAuthHeaders?: AuthHeadersProvider;
   }) {
+    const baseUrl = resolveBaseUrl(params.baseUrl);
     super({
       // Call the API host directly: `vercel.com/api` adds an extra edge hop.
-      baseUrl: resolveBaseUrl(params.baseUrl),
+      baseUrl,
       token: params.token,
       debug: false,
       fetch: params.fetch,
@@ -197,11 +199,13 @@ export class APIClient extends BaseClient {
     this.teamId = params.teamId;
     this.isJwtToken = false;
 
-    // An OIDC token is refreshed before each request, which doesn't apply
-    // when `getAuthHeaders` authenticates instead.
-    const claims = params.getAuthHeaders
-      ? null
-      : decodeUnverifiedToken(params.token);
+    // Treat tokens for custom endpoints as opaque: never decode their claims
+    // or refresh them via Vercel OIDC, or we could override teamId or swap in
+    // this machine's Vercel credentials. Same when getAuthHeaders is used.
+    const claims =
+      params.getAuthHeaders || isCustomBaseUrl(baseUrl)
+        ? null
+        : decodeUnverifiedToken(params.token);
     if (claims) {
       this.isJwtToken = true;
       this.projectId = claims.project_id;

@@ -55,7 +55,12 @@ export function resolveBaseUrl(baseUrl?: string): string {
       `Invalid baseUrl "${raw}": embedded credentials are not allowed`,
     );
   }
-  if (parsed.search || parsed.hash) {
+  if (
+    parsed.search ||
+    parsed.hash ||
+    trimmed.includes("?") ||
+    trimmed.includes("#")
+  ) {
     throw new Error(
       `Invalid baseUrl "${raw}": query strings and hash fragments are not allowed`,
     );
