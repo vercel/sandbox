@@ -1284,9 +1284,10 @@ describe("APIClient", () => {
       expect(result.json.sandbox.name).toBe("my-sandbox");
       expect(result.json.session.id).toBe("sbx_123");
 
-      const [url] = mockFetch.mock.calls[0];
+      const [url, init] = mockFetch.mock.calls[0];
       expect(url).toContain("/v2/sandboxes/my-sandbox");
       expect(url).toContain("projectId=proj_123");
+      expect(init.signal).toBeUndefined();
     });
 
     it.each(["timeout", "a-reason-added-later"])(
@@ -1317,7 +1318,35 @@ describe("APIClient", () => {
       },
     );
 
-    it("passes resume query param when provided", async () => {
+    it("does not retry a resume past its default deadline", async ({
+      onTestFinished,
+    }) => {
+      const deadline = new AbortController();
+      const timeout = vi
+        .spyOn(AbortSignal, "timeout")
+        .mockReturnValue(deadline.signal);
+      onTestFinished(() => timeout.mockRestore());
+      const reason = new DOMException("Resume timed out", "TimeoutError");
+      mockFetch.mockImplementation(async () => {
+        deadline.abort(reason);
+        throw reason;
+      });
+
+      await expect(
+        client.getSandbox({
+          name: "my-sandbox",
+          projectId: "proj_123",
+          resume: true,
+        }),
+      ).rejects.toBe(reason);
+
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(timeout).toHaveBeenCalledExactlyOnceWith(300_000);
+      expect(mockFetch.mock.calls[0][1].signal).toBe(deadline.signal);
+    });
+
+    it("passes the resume query param and preserves the caller's signal", async () => {
+      const signal = new AbortController().signal;
       const body = {
         sandbox: makeSandboxMetadata(),
         session: makeSession(),
@@ -1333,10 +1362,12 @@ describe("APIClient", () => {
         name: "my-sandbox",
         projectId: "proj_123",
         resume: true,
+        signal,
       });
 
-      const [url] = mockFetch.mock.calls[0];
+      const [url, init] = mockFetch.mock.calls[0];
       expect(url).toContain("resume=true");
+      expect(init.signal).toBe(signal);
     });
 
     it("exposes the source image when present", async () => {
