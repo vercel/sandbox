@@ -1,6 +1,6 @@
 ---
 name: sandbox
-description: Creates isolated Linux MicroVMs using Vercel Sandbox SDK. Use when building code execution environments, running untrusted code, spinning up dev servers, testing in isolation, streaming a sandbox desktop for graphical applications or computer-use agents, or when the user mentions "sandbox", "microvm", "isolated execution", or "@vercel/sandbox".
+description: Creates isolated Linux MicroVMs using Vercel Sandbox SDK. Use when building code execution environments, running untrusted code, spinning up dev servers, testing in isolation, granting a sandbox GitHub repository access, streaming a sandbox desktop for graphical applications or computer-use agents, or when the user mentions "sandbox", "microvm", "isolated execution", or "@vercel/sandbox".
 metadata:
   author: Vercel Inc.
   version: "2.0"
@@ -169,6 +169,8 @@ example above, run commands with `cwd: "sandbox-example-next"`.
 
 ### With Private Git Repository
 
+For GitHub, prefer [managed GitHub credentials](#managed-github-credentials-beta) when available. The following example uses your own credentials instead.
+
 ```typescript
 const sandbox = await Sandbox.create({
   source: {
@@ -193,9 +195,25 @@ await sandbox.runCommand("npm", ["install"]);
 - When the team has no npm credentials, creation fails with a 400 error.
 - CLI: `sandbox create --credentials=npm`.
 
-### With GitHub Access (experimental)
+### Managed GitHub credentials (beta)
 
-Pass `credentials: { github: [...] }` when the sandbox needs Git or the GitHub API on your repositories, for example for a coding agent that reads an issue and opens a pull request. Vercel sets up the access, so there is no GitHub token inside the sandbox. Each entry grants its `actions` on its `repositories`.
+Use managed credentials to clone a private GitHub repository, push a branch, or call the GitHub API from a sandbox. Check that the Vercel GitHub App is installed on each repository and the network policy allows `github.com`. Requesting Git access requires push or admin access on GitHub, even for `git:read`.
+
+#### Clone from the CLI
+
+Check `sandbox create --help` for `--credentials=github` support. Inside a GitHub checkout, the CLI detects `owner/repository` from the Git remote and clones it into the sandbox. For a read-only task, run:
+
+```bash
+sandbox create --credentials=github --credentials-github-actions=git:read
+```
+
+- Outside a checkout or to select another repository, add `--credentials-github-repository=acme/web`.
+- Set `--credentials-github-actions` explicitly. It replaces the defaults, which allow pushes, issue reads and comments, and pull request creation.
+- For multiple repositories, use `--credentials-file` instead of the other credentials flags. It grants access without cloning a repository.
+
+#### Push a branch and open a pull request
+
+Replace `acme/web` with the target repository. The HTTPS `source` selects what to clone. Each `credentials.github` entry sets the actions for its repositories. Add `github:issues:read` only if the task also needs to read issues.
 
 ```typescript
 import { Sandbox } from "@vercel/sandbox";
@@ -206,23 +224,49 @@ const sandbox = await Sandbox.create({
     github: [
       {
         repositories: ["acme/web"],
-        actions: [
-          "git:write",
-          "github:issues:read",
-          "github:pull-request:create",
-        ],
+        actions: ["git:write", "github:pull-request:create"],
       },
     ],
   },
 });
 ```
 
-- Vercel clones a `source` with these credentials when it's the HTTPS URL of a listed repository.
-- `SANDBOX_GITHUB_CREDENTIAL_ACTIONS` lists every supported action. Request only what the task needs: `git:write` does not include `git:write-workflows` or `git:force-push`.
-- `actAs` chooses the GitHub account, as a numeric user ID or `"@username"`. When omitted, the API uses the GitHub account connected to the Vercel user who creates the sandbox, and creation fails if there is none. A caller that is not a user, such as a project OIDC token, must pass `actAs`.
-- Combine with npm: `credentials: { npm: true, github: [...] }`.
-- CLI: `sandbox create --credentials=github` inside a clone of the repository. Add `--credentials-github-repository OWNER/REPOSITORY`, `--credentials-github-actions`, or `--credentials-github-act-as` to change the repository, the actions, or the account.
-- For tasks that may take over an hour, [extend the running session](#long-running-tasks-with-git-access).
+In Python, pass the equivalent grant as `credentials` to `sandbox.create_sandbox()`:
+
+```python
+from vercel import sandbox
+
+credentials = sandbox.SandboxManagedCredentials(
+    github=[
+        sandbox.SandboxGitHubCredential(
+            repositories=["acme/web"],
+            actions=["git:write", "github:pull-request:create"],
+        )
+    ]
+)
+```
+
+`git:write` includes reads. Editing workflow files requires `git:write-workflows`, and force-pushing requires `git:force-push`. Check `SANDBOX_GITHUB_CREDENTIAL_ACTIONS` for supported actions. For private npm dependencies, request npm credentials separately in the same call: `credentials: { npm: true, github: [...] }`.
+
+After a push, read the branch head again before linking to a commit. The Vercel GitHub App recreates the commits as verified commits, so their IDs change.
+
+#### Check identity and permissions
+
+A signed-in user's sandbox defaults to their connected GitHub account. To select another connected team member, set `actAs` (`act_as` in Python or `--credentials-github-act-as` in the CLI) to a GitHub user ID or `"@username"`. With a project OIDC token, specify the account unless the only action is `git:read`.
+
+- For a `403`, open **Sandboxes > Policies** in the project's dashboard. Check the sandbox's **Grants** for the repository and action. If the project has **Bounds**, the Grants must fit within them.
+- If cloning works but pushing or calling the GitHub API fails, check **Consent** for the account the sandbox acts as. Creating a sandbox as yourself for your own account supplies consent.
+- If a `gh` command fails on an unsupported GraphQL query, try `gh api` with a REST endpoint covered by the grant.
+
+#### Long-running tasks with Git access
+
+When you request a `git:` action, set the initial timeout to at most one hour on Pro or Enterprise (`timeout: ms("1h")` or `--timeout 1h`). On Hobby the entire session is limited to 45 minutes. The Git limit doesn't apply to GitHub API actions alone.
+
+If the task duration is unknown, have the calling app check the deadline while the task runs. With 20 minutes left, add 30 minutes using `await sandbox.currentSession().extendTimeout(30 * 60 * 1000)`, `await box.extend_execution_time_limit(timedelta(minutes=30))` in Python (`from datetime import timedelta`), or `sandbox extend my-sandbox 30m`. That leaves 50 minutes. Repeat until the task finishes or the deadline reaches 24 hours from session start on Pro or Enterprise.
+
+For sessions with Git credential refresh, the API rejects deadlines more than one hour from the call. Extending past the first hour triggers a background refresh of Git read credentials. The extension can succeed even if the refresh fails. Custom injection, forwarding, or response rules prevent refresh on extension.
+
+For longer tasks, save progress to disk before the deadline. Resume the same persistent sandbox by name and restart the task from that checkpoint. Only the filesystem carries over between sessions.
 
 ### From Tarball
 
@@ -967,15 +1011,7 @@ await sandbox.extendTimeout(ms("5m"));
 // New total: 15 minutes
 ```
 
-### Long-running tasks with Git access
-
-When you request a `git:` action, set the initial timeout to at most one hour on Pro or Enterprise (`timeout: ms("1h")` or `--timeout 1h`). On Hobby the entire session is limited to 45 minutes. The Git limit doesn't apply to GitHub API actions alone.
-
-If the task duration is unknown, have the calling app check the deadline while the task runs. With 20 minutes left, add 30 minutes using `await sandbox.currentSession().extendTimeout(ms("30m"))` or `sandbox extend my-sandbox 30m`. That leaves 50 minutes. Repeat until the task finishes or the deadline reaches 24 hours from session start on Pro or Enterprise.
-
-For sessions with Git credential refresh, the API rejects deadlines more than one hour from the call. Extending past the first hour triggers a background refresh of Git read credentials. A successful extension doesn't guarantee a successful refresh. Custom injection, forwarding, or response rules prevent refresh on extension.
-
-For longer tasks, save progress to disk before the deadline. Resume the same persistent sandbox by name and restart the task from that checkpoint. Only the filesystem carries over between sessions.
+For managed GitHub credentials, see [Long-running tasks with Git access](#long-running-tasks-with-git-access).
 
 ## Authentication
 
