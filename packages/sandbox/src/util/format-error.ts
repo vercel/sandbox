@@ -11,9 +11,26 @@ const debug = createDebugger("sandbox:errors");
 
 const ApiErrorResponse = z.object({
   error: z.object({
+    code: z.string().optional(),
     message: z.string(),
   }),
 });
+
+/**
+ * What to check when the API refuses a request for GitHub credentials, by the
+ * error code it answers with. Its own messages say that the request failed
+ * and not which part of it to look at.
+ */
+const CREDENTIALS_HINTS = new Map([
+  [
+    "git_credential_grant_failed",
+    "check that the repository name is right and that the Vercel GitHub App is installed on it. If both are, try again later.",
+  ],
+  [
+    "git_credential_grant_forbidden",
+    "check that the project's Bounds cover this repository and these actions, and that --credentials-github-act-as names a GitHub account you may act as.",
+  ],
+]);
 
 /**
  * Formats an {@link APIError} into a {@link StyledError} with the pretty
@@ -54,6 +71,12 @@ export async function formatApiError(
     lines.push(
       `├▶ ${chalk.bold("hint:")} run ${chalk.cyan("sandbox ls --all")} to see the sandboxes in this project.`,
     );
+  }
+  const credentialsHint = CREDENTIALS_HINTS.get(
+    parsedError.data?.error.code ?? "",
+  );
+  if (credentialsHint) {
+    lines.push(`├▶ ${chalk.bold("hint:")} ${credentialsHint}`);
   }
   lines.push(
     `╰▶ ${chalk.bold("hint:")} the full response buffer is stored in ${chalk.italic(tmpPath)}`,
