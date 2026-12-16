@@ -1,5 +1,21 @@
 # @vercel/sandbox
 
+## 5.4.0
+
+### Minor Changes
+
+- Add experimental `credentials: { github: [...] }` to `Sandbox.create`, so a sandbox can use Git and the GitHub API on your repositories with Vercel managed credentials and no GitHub token inside the sandbox. Each entry lists the allowed `actions` and can specify `repositories` and an `actAs` GitHub account. The SDK exports `SANDBOX_GITHUB_CREDENTIAL_ACTIONS`, the list of supported actions, and `@vercel/sandbox-mock` re-exports it. ([#485](https://github.com/vercel/sandbox/pull/485))
+
+- Expose `baseUrl` option (and `VERCEL_SANDBOX_API_URL` fallback) on `Sandbox` and `Snapshot` API calls to target custom endpoints such as local sandbox daemons or proxies. Tokens for custom origins are treated as opaque (never refreshed via `@vercel/oidc` or populated from ambient `.vercel/` project links and CLI logins). ([#544](https://github.com/vercel/sandbox/pull/544))
+
+### Patch Changes
+
+- Allow `VERCEL_TOKEN` (with `VERCEL_ORG_ID` or `VERCEL_TEAM_ID`, and `VERCEL_PROJECT_ID`) to authenticate in interactive terminals as well as non-interactive/CI environments, including when targeting a custom `baseUrl` or `VERCEL_SANDBOX_API_URL`. ([#562](https://github.com/vercel/sandbox/pull/562))
+
+- Make `repositories` optional in GitHub credentials. In `Sandbox.create`, it defaults to the repository identified in `source.url`. The CLI accepts the same format in `--credentials-file`. ([#573](https://github.com/vercel/sandbox/pull/573))
+
+- `sandbox.delete()` now waits for the current session to stop and release its attached drives, matching `sandbox.stop()`. A drive can be mounted on a new sandbox as soon as `delete()` resolves, instead of failing with `409 drive_attached`. Deleting a running sandbox takes longer as a result. ([#559](https://github.com/vercel/sandbox/pull/559))
+
 ## 5.3.1
 
 ### Patch Changes

@@ -1,5 +1,16 @@
 # @vercel/sandbox-mock
 
+## 5.4.0
+
+### Minor Changes
+
+- Add experimental `credentials: { github: [...] }` to `Sandbox.create`, so a sandbox can use Git and the GitHub API on your repositories with Vercel managed credentials and no GitHub token inside the sandbox. Each entry lists the allowed `actions` and can specify `repositories` and an `actAs` GitHub account. The SDK exports `SANDBOX_GITHUB_CREDENTIAL_ACTIONS`, the list of supported actions, and `@vercel/sandbox-mock` re-exports it. ([#485](https://github.com/vercel/sandbox/pull/485))
+
+### Patch Changes
+
+- Updated dependencies [[`eee04ebf01a6b75d79d84857b57a5656156ff244`](https://github.com/vercel/sandbox/commit/eee04ebf01a6b75d79d84857b57a5656156ff244), [`26840f6fa2d000fd84145eea67705b9864bbb62e`](https://github.com/vercel/sandbox/commit/26840f6fa2d000fd84145eea67705b9864bbb62e), [`ce2cc84439df857be9921d9610f53634051b606d`](https://github.com/vercel/sandbox/commit/ce2cc84439df857be9921d9610f53634051b606d), [`634b15dd5cc6538889ded07ab046d138ede14a09`](https://github.com/vercel/sandbox/commit/634b15dd5cc6538889ded07ab046d138ede14a09), [`910717fd47d3bd8f013913372ffa58ad4ab071f7`](https://github.com/vercel/sandbox/commit/910717fd47d3bd8f013913372ffa58ad4ab071f7)]:
+  - @vercel/sandbox@5.4.0
+
 ## 5.3.1
 
 ### Patch Changes
