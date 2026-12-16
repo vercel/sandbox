@@ -1289,6 +1289,44 @@ describe("APIClient", () => {
       expect(url).toContain("projectId=proj_123");
     });
 
+    it("keeps the system flag on platform-reserved routes", async () => {
+      const body = {
+        sandbox: makeSandboxMetadata(),
+        session: makeSession(),
+        routes: [
+          {
+            url: "https://interactive.vercel.run",
+            subdomain: "interactive",
+            port: 26661,
+            system: true,
+          },
+          {
+            url: "https://app.vercel.run",
+            subdomain: "app",
+            port: 3000,
+          },
+        ],
+      };
+      mockFetch.mockResolvedValue(
+        new Response(JSON.stringify(body), {
+          headers: { "content-type": "application/json" },
+        }),
+      );
+
+      const result = await client.getSandbox({
+        name: "my-sandbox",
+        projectId: "proj_123",
+      });
+
+      expect(result.json.routes[0].system).toBe(true);
+      expect(result.json.routes[1].system).toBeUndefined();
+      expect(result.json.routes[1]).toEqual({
+        url: "https://app.vercel.run",
+        subdomain: "app",
+        port: 3000,
+      });
+    });
+
     it.each(["timeout", "a-reason-added-later"])(
       "parses the expiry notification lead time and a %s stop reason",
       async (stopReason) => {
