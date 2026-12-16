@@ -1,5 +1,11 @@
 # sandbox-image-al-base
 
+## 1.0.4
+
+### Patch Changes
+
+- Refresh the Ubuntu snapshot to 20261216T060000Z for security fixes, update uv, Claude Code, and Codex, and refresh the dated Amazon Linux image digest. Keep the existing Python source pins because both newer maintenance releases failed the archive CLI security check. ([#577](https://github.com/vercel/sandbox/pull/577))
+
 ## 1.0.3
 
 ### Patch Changes

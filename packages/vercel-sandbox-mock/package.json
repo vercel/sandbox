@@ -1,6 +1,6 @@
 {
   "name": "@vercel/sandbox-mock",
-  "version": "5.3.1",
+  "version": "5.4.0",
   "description": "Drop-in mock for @vercel/sandbox backed by just-bash.",
   "type": "module",
   "main": "dist/index.cjs",
