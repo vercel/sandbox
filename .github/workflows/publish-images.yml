@@ -29,16 +29,30 @@ jobs:
       - name: Find publishable Bake targets
         id: images
         working-directory: images
+        env:
+          VERCEL_TEAM_ID: ${{ vars.VERCEL_TEAM_ID }}
+          VERCEL_LABS_TEAM_ID: ${{ vars.VERCEL_LABS_TEAM_ID }}
         run: |
-          images=$(docker buildx bake --print | jq -c '
-            [.target | to_entries[] | select(.value.tags | length > 0) | {
-              target: .key,
-              repository: (.value.tags[0] | sub(":[^:]+$"; "")),
-              tags: .value.tags,
-              platforms: .value.platforms
-            }]
+          images=$(docker buildx bake --print | jq -c \
+            --arg vercel "$VERCEL_TEAM_ID" \
+            --arg vercel_labs "$VERCEL_LABS_TEAM_ID" '
+            { "vercel": $vercel, "vercel-labs": $vercel_labs } as $teams |
+            [.target | to_entries[] | select(.value.tags | length > 0) |
+              (.value.tags[0] | split("/")[1]) as $team |
+              if ($teams | has($team) | not) then
+                error("Unsupported VCR team: \($team)")
+              else
+                {
+                  target: .key,
+                  repository: (.value.tags[0] | sub(":[^:]+$"; "")),
+                  teamId: $teams[$team],
+                  tags: .value.tags,
+                  platforms: .value.platforms
+                }
+              end
+            ]
           ')
-          builds=$(jq -c '[.[] | {target, repository, platform: .platforms[]}]' <<< "$images")
+          builds=$(jq -c '[.[] | {target, repository, teamId, platform: .platforms[]}]' <<< "$images")
           echo "images=$images" >> "$GITHUB_OUTPUT"
           echo "builds=$builds" >> "$GITHUB_OUTPUT"
 
@@ -73,7 +87,7 @@ jobs:
       - name: Log in to VCR with OIDC
         uses: vercel/vcr-action/login@v1
         with:
-          team: ${{ vars.VERCEL_TEAM_ID }}
+          team: ${{ matrix.teamId }}
 
       - name: Push the image by digest
         id: bake
@@ -136,7 +150,7 @@ jobs:
       - name: Log in to VCR with OIDC
         uses: vercel/vcr-action/login@v1
         with:
-          team: ${{ vars.VERCEL_TEAM_ID }}
+          team: ${{ matrix.teamId }}
 
       - name: Point the final tags at the optimized images
         env:
