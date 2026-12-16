@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { stripVTControlCharacters } from "node:util";
 import type { CredentialsArgs } from "../../src/args/credentials.ts";
 import { buildCredentials } from "../../src/util/credentials.ts";
@@ -11,15 +11,31 @@ const empty: CredentialsArgs = {
   credentialsFile: undefined,
 };
 
+const DEFAULT_ACTIONS = [
+  "github:issues:read",
+  "github:issues:comment",
+  "github:pull-request:create",
+  "git:write",
+];
+
+/** A checkout of acme/local, standing in for the current directory. */
+const inLocalCheckout = async () => ({ repository: "acme/local" });
+const outsideCheckout = async () => ({
+  reason: "it is not inside a Git repository",
+});
+
 function text(error: unknown): string {
   return stripVTControlCharacters(
     error instanceof Error ? error.message : String(error),
   );
 }
 
-function failure(args: CredentialsArgs): string {
+async function failure(
+  args: CredentialsArgs,
+  inferRepository = inLocalCheckout,
+): Promise<string> {
   try {
-    buildCredentials(args);
+    await buildCredentials(args, inferRepository);
   } catch (error) {
     return text(error);
   }
@@ -27,57 +43,110 @@ function failure(args: CredentialsArgs): string {
 }
 
 describe("buildCredentials", () => {
-  test("requests nothing when no credentials option is given", () => {
-    expect(buildCredentials(empty)).toEqual({});
+  test("requests nothing when no credentials option is given", async () => {
+    const inferRepository = vi.fn(inLocalCheckout);
+    await expect(buildCredentials(empty, inferRepository)).resolves.toEqual({});
+    expect(inferRepository).not.toHaveBeenCalled();
   });
 
-  test("requests npm credentials for --credentials=npm", () => {
-    expect(buildCredentials({ ...empty, credentials: ["npm"] })).toEqual({
-      credentials: { npm: true },
+  test.each([
+    ["npm", { npm: true }],
+    ["ai-gateway", { aiGateway: true }],
+  ] as const)(
+    "--credentials=%s requests credentials without looking for a repository",
+    async (provider, credentials) => {
+      const inferRepository = vi.fn(inLocalCheckout);
+      await expect(
+        buildCredentials(
+          { ...empty, credentials: [provider] },
+          inferRepository,
+        ),
+      ).resolves.toEqual({ credentials });
+      expect(inferRepository).not.toHaveBeenCalled();
+    },
+  );
+
+  test("--credentials=github requests the default actions on the local repository and clones it", async () => {
+    await expect(
+      buildCredentials({ ...empty, credentials: ["github"] }, inLocalCheckout),
+    ).resolves.toEqual({
+      credentials: {
+        github: [{ repositories: ["acme/local"], actions: DEFAULT_ACTIONS }],
+      },
+      source: { type: "git", url: "https://github.com/acme/local.git" },
     });
   });
 
-  test("requests AI Gateway credentials for --credentials=ai-gateway", () => {
-    expect(buildCredentials({ ...empty, credentials: ["ai-gateway"] })).toEqual(
-      { credentials: { aiGateway: true } },
+  test("--credentials=npm,ai-gateway,github requests all three", async () => {
+    const request = await buildCredentials(
+      { ...empty, credentials: ["npm", "ai-gateway", "github"] },
+      inLocalCheckout,
     );
+    expect(request.credentials).toEqual({
+      npm: true,
+      aiGateway: true,
+      github: [{ repositories: ["acme/local"], actions: DEFAULT_ACTIONS }],
+    });
   });
 
-  test("--credentials=github requests the default actions on the repository and clones it", () => {
-    expect(
-      buildCredentials({
-        ...empty,
-        credentials: ["github"],
-        credentialsGithubRepository: "acme/web",
-      }),
-    ).toEqual({
+  test("a repository option replaces the local repository, without looking at the directory", async () => {
+    const inferRepository = vi.fn(inLocalCheckout);
+    await expect(
+      buildCredentials(
+        {
+          ...empty,
+          credentials: ["github"],
+          credentialsGithubRepository: "acme/web",
+        },
+        inferRepository,
+      ),
+    ).resolves.toEqual({
       credentials: {
-        github: [
-          {
-            repositories: ["acme/web"],
-            actions: [
-              "github:issues:read",
-              "github:issues:comment",
-              "github:pull-request:create",
-              "git:write",
-            ],
-          },
-        ],
+        github: [{ repositories: ["acme/web"], actions: DEFAULT_ACTIONS }],
       },
       source: { type: "git", url: "https://github.com/acme/web.git" },
     });
+    expect(inferRepository).not.toHaveBeenCalled();
   });
 
-  test("explicit actions replace the default actions, including Git access", () => {
-    expect(
-      buildCredentials({
+  test("actions and an account replace the defaults on the local repository", async () => {
+    await expect(
+      buildCredentials(
+        {
+          ...empty,
+          credentials: ["npm", "github"],
+          credentialsGithubActions: ["git:read"],
+          credentialsGithubActAs: "@octocat",
+        },
+        inLocalCheckout,
+      ),
+    ).resolves.toEqual({
+      credentials: {
+        npm: true,
+        github: [
+          {
+            repositories: ["acme/local"],
+            actions: ["git:read"],
+            actAs: "@octocat",
+          },
+        ],
+      },
+      source: { type: "git", url: "https://github.com/acme/local.git" },
+    });
+  });
+
+  test("the options together replace the repository, the actions and the account", async () => {
+    const request = await buildCredentials(
+      {
         ...empty,
         credentials: ["github"],
         credentialsGithubRepository: "acme/web",
         credentialsGithubActions: ["github:issues:read"],
         credentialsGithubActAs: "@octocat",
-      }).credentials,
-    ).toEqual({
+      },
+      inLocalCheckout,
+    );
+    expect(request.credentials).toEqual({
       github: [
         {
           repositories: ["acme/web"],
@@ -85,20 +154,6 @@ describe("buildCredentials", () => {
           actAs: "@octocat",
         },
       ],
-    });
-  });
-
-  test("combines npm with github", () => {
-    expect(
-      buildCredentials({
-        ...empty,
-        credentials: ["npm", "github"],
-        credentialsGithubRepository: "acme/web",
-        credentialsGithubActions: ["git:read"],
-      }).credentials,
-    ).toEqual({
-      npm: true,
-      github: [{ repositories: ["acme/web"], actions: ["git:read"] }],
     });
   });
 
@@ -112,25 +167,34 @@ describe("buildCredentials", () => {
       { credentialsGithubActions: ["git:write" as const] },
     ],
     ["--credentials-github-act-as", { credentialsGithubActAs: "@octocat" }],
-  ])("%s needs github in --credentials", (option, args) => {
+  ])("%s needs github in --credentials", async (option, args) => {
     const message = [
       `${option} needs github in --credentials.`,
       "hint: Add --credentials=github. The --credentials-github-* options change what it requests.",
     ].join("\n");
-    expect(failure({ ...empty, ...args })).toBe(message);
-    expect(failure({ ...empty, credentials: ["npm"], ...args })).toBe(message);
+    const inferRepository = vi.fn(inLocalCheckout);
+    expect(await failure({ ...empty, ...args }, inferRepository)).toBe(message);
+    expect(
+      await failure(
+        { ...empty, credentials: ["npm"], ...args },
+        inferRepository,
+      ),
+    ).toBe(message);
+    expect(inferRepository).not.toHaveBeenCalled();
   });
 
-  test("--credentials=github needs a repository", () => {
-    expect(failure({ ...empty, credentials: ["github"] })).toBe(
+  test("--credentials=github outside a GitHub checkout names the repository option", async () => {
+    expect(
+      await failure({ ...empty, credentials: ["github"] }, outsideCheckout),
+    ).toBe(
       [
-        "--credentials=github needs a repository.",
+        "Cannot find a GitHub repository in the current directory: it is not inside a Git repository.",
         "hint: Add --credentials-github-repository OWNER/REPOSITORY.",
       ].join("\n"),
     );
   });
 
-  test("sends a credentials file unchanged, without a clone source", () => {
+  test("sends a credentials file unchanged, without a clone source", async () => {
     const file = {
       npm: true as const,
       github: [
@@ -140,9 +204,11 @@ describe("buildCredentials", () => {
         },
       ],
     };
-    expect(buildCredentials({ ...empty, credentialsFile: file })).toEqual({
-      credentials: file,
-    });
+    const inferRepository = vi.fn(inLocalCheckout);
+    await expect(
+      buildCredentials({ ...empty, credentialsFile: file }, inferRepository),
+    ).resolves.toEqual({ credentials: file });
+    expect(inferRepository).not.toHaveBeenCalled();
   });
 
   test.each([
@@ -156,8 +222,10 @@ describe("buildCredentials", () => {
       { credentialsGithubActions: ["git:write" as const] },
     ],
     ["--credentials-github-act-as", { credentialsGithubActAs: "@octocat" }],
-  ])("rejects --credentials-file with %s", (_option, args) => {
-    expect(failure({ ...empty, ...args, credentialsFile: { npm: true } })).toBe(
+  ])("rejects --credentials-file with %s", async (_option, args) => {
+    expect(
+      await failure({ ...empty, ...args, credentialsFile: { npm: true } }),
+    ).toBe(
       [
         "Cannot combine --credentials-file with other credentials options.",
         "hint: Put the whole request in the file. It replaces --credentials, --credentials-github-repository, --credentials-github-actions, and --credentials-github-act-as.",
