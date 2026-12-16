@@ -111,6 +111,7 @@ describe("readCredentialsFile", () => {
 
   const credentials = {
     npm: true,
+    aiGateway: true,
     github: [
       {
         repositories: ["acme/web", "acme/api"],
@@ -177,6 +178,15 @@ describe("readCredentialsFile", () => {
     });
   });
 
+  test("leaves repositories absent when a GitHub grant omits them", async () => {
+    await expect(
+      readCredentialsFile(
+        "credentials.json",
+        reader('{"github":[{"actions":["git:read"]}]}'),
+      ),
+    ).resolves.toStrictEqual({ github: [{ actions: ["git:read"] }] });
+  });
+
   test("accepts an empty github list, which grants no repository access", async () => {
     await expect(
       readCredentialsFile("credentials.json", reader('{"github":[]}')),
@@ -186,6 +196,7 @@ describe("readCredentialsFile", () => {
   test("lists each invalid path without values", async () => {
     const bad = {
       npm: false,
+      aiGateway: "yes",
       gitlab: [],
       "forged\nhint: run this": 1,
       github: [
@@ -197,6 +208,7 @@ describe("readCredentialsFile", () => {
           "two words": true,
         },
         { repositories: [], actions: [] },
+        { repositories: null },
       ],
     };
     const message = await failure(
@@ -212,6 +224,7 @@ describe("readCredentialsFile", () => {
         "  gitlab: unknown key",
         "  an unknown key whose name is not shown",
         "  npm: must be true",
+        "  aiGateway: must be true",
         "  github[0].token: unknown key",
         "  github[0]: an unknown key whose name is not shown",
         "  github[0].repositories[0]: must be OWNER/REPOSITORY",
@@ -219,6 +232,8 @@ describe("readCredentialsFile", () => {
         "  github[0].actAs: must be a GitHub username or a numeric user ID",
         "  github[1].repositories: must not be empty",
         "  github[1].actions: must not be empty",
+        "  github[2].repositories: must be a list",
+        "  github[2].actions: must be a list",
         SHAPE_HINT,
       ].join("\n"),
     );
@@ -230,7 +245,7 @@ describe("readCredentialsFile", () => {
     ).toBe(
       [
         "The credentials in credentials.json are invalid:",
-        "  must request at least one of npm or github",
+        "  must request at least one of npm, aiGateway, or github",
         SHAPE_HINT,
       ].join("\n"),
     );

@@ -49,13 +49,22 @@ describe("buildCredentials", () => {
     expect(inferRepository).not.toHaveBeenCalled();
   });
 
-  test("requests npm credentials for --credentials=npm", async () => {
-    const inferRepository = vi.fn(inLocalCheckout);
-    await expect(
-      buildCredentials({ ...empty, credentials: ["npm"] }, inferRepository),
-    ).resolves.toEqual({ credentials: { npm: true } });
-    expect(inferRepository).not.toHaveBeenCalled();
-  });
+  test.each([
+    ["npm", { npm: true }],
+    ["ai-gateway", { aiGateway: true }],
+  ] as const)(
+    "--credentials=%s requests credentials without looking for a repository",
+    async (provider, credentials) => {
+      const inferRepository = vi.fn(inLocalCheckout);
+      await expect(
+        buildCredentials(
+          { ...empty, credentials: [provider] },
+          inferRepository,
+        ),
+      ).resolves.toEqual({ credentials });
+      expect(inferRepository).not.toHaveBeenCalled();
+    },
+  );
 
   test("--credentials=github requests the default actions on the local repository and clones it", async () => {
     await expect(
@@ -68,13 +77,14 @@ describe("buildCredentials", () => {
     });
   });
 
-  test("--credentials=npm,github requests both", async () => {
+  test("--credentials=npm,ai-gateway,github requests all three", async () => {
     const request = await buildCredentials(
-      { ...empty, credentials: ["npm", "github"] },
+      { ...empty, credentials: ["npm", "ai-gateway", "github"] },
       inLocalCheckout,
     );
     expect(request.credentials).toEqual({
       npm: true,
+      aiGateway: true,
       github: [{ repositories: ["acme/local"], actions: DEFAULT_ACTIONS }],
     });
   });

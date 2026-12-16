@@ -1,5 +1,50 @@
 # sandbox
 
+## 5.4.0
+
+### Minor Changes
+
+- Add experimental managed GitHub credentials to `create`, `run`, and `sh`. `--credentials=github --credentials-github-repository OWNER/REPOSITORY` clones the repository into the sandbox and lets it use Git and the GitHub API there, with no GitHub token inside the sandbox. `--credentials-github-actions` replaces the default actions, and `--credentials-github-act-as` chooses the GitHub account. `--credentials-file <FILE>` (use `-` for stdin) reads the whole credentials request as JSON in the SDK's `credentials` shape, for requests such as several repositories. ([#486](https://github.com/vercel/sandbox/pull/486))
+
+- `--credentials=github` on `create`, `run`, and `sh` now finds the GitHub repository of the current directory (experimental), so `--credentials-github-repository` is only needed to name a different one. The repository is cloned into the sandbox with the default access, and `--credentials-github-actions` and `--credentials-github-act-as` change that request. ([#494](https://github.com/vercel/sandbox/pull/494))
+
+- Add `--quiet` to `sandbox exec` and `sandbox run` to skip the command echo on stderr. When `run` creates a sandbox, `--quiet` also hides the creation summary, including the sandbox name on stdout. The command's own stdout, stderr, and exit code are unchanged. The default echo now uses stderr's color support and respects `NO_COLOR`. ([#570](https://github.com/vercel/sandbox/pull/570))
+
+### Patch Changes
+
+- When the API refuses a request for GitHub credentials, `sandbox create`, `run`, and `sh` now say what to check: the repository name and the Vercel GitHub App installation, or the project's Bounds and the GitHub account. ([#526](https://github.com/vercel/sandbox/pull/526))
+
+- Make `repositories` optional in GitHub credentials. In `Sandbox.create`, it defaults to the repository identified in `source.url`. The CLI accepts the same format in `--credentials-file`. ([#573](https://github.com/vercel/sandbox/pull/573))
+
+- The hint shown when `--network-policy-file -` is used at a terminal now says "Pipe the network policy in". ([#527](https://github.com/vercel/sandbox/pull/527))
+
+- Update `chalk` to 6.0.1. ([#534](https://github.com/vercel/sandbox/pull/534))
+
+- Updated dependencies [[`eee04ebf01a6b75d79d84857b57a5656156ff244`](https://github.com/vercel/sandbox/commit/eee04ebf01a6b75d79d84857b57a5656156ff244), [`26840f6fa2d000fd84145eea67705b9864bbb62e`](https://github.com/vercel/sandbox/commit/26840f6fa2d000fd84145eea67705b9864bbb62e), [`ce2cc84439df857be9921d9610f53634051b606d`](https://github.com/vercel/sandbox/commit/ce2cc84439df857be9921d9610f53634051b606d), [`634b15dd5cc6538889ded07ab046d138ede14a09`](https://github.com/vercel/sandbox/commit/634b15dd5cc6538889ded07ab046d138ede14a09), [`910717fd47d3bd8f013913372ffa58ad4ab071f7`](https://github.com/vercel/sandbox/commit/910717fd47d3bd8f013913372ffa58ad4ab071f7)]:
+  - @vercel/sandbox@5.4.0
+
+## 5.3.1
+
+### Patch Changes
+
+- Updated dependencies [[`314e0ec109416135f344581b3ad1ec17ab1b17d7`](https://github.com/vercel/sandbox/commit/314e0ec109416135f344581b3ad1ec17ab1b17d7), [`751ba8854fe85f38021f89c01470997c211dbe64`](https://github.com/vercel/sandbox/commit/751ba8854fe85f38021f89c01470997c211dbe64)]:
+  - @vercel/sandbox@5.3.1
+
+## 5.3.0
+
+### Minor Changes
+
+- Add `credentials: { aiGateway: true }` to `Sandbox.create` and `--credentials=ai-gateway` to `create`, `run`, and `sh`, so code in a sandbox can call Vercel AI Gateway as the sandbox's project with no API key inside the sandbox. ([#539](https://github.com/vercel/sandbox/pull/539))
+
+- Add `sandbox.credentials`, the Vercel managed credentials a sandbox has configured, and show them as a "Credentials" row in `sandbox config list`. ([#560](https://github.com/vercel/sandbox/pull/560))
+
+### Patch Changes
+
+- Stream file uploads in `sandbox cp` to reduce memory use and support streamed uploads in the sandbox mock. ([#549](https://github.com/vercel/sandbox/pull/549))
+
+- Updated dependencies [[`04c2f225ba4daaeac70f535baefc253277021044`](https://github.com/vercel/sandbox/commit/04c2f225ba4daaeac70f535baefc253277021044), [`83a53f4a2537b3b8afcda1742b2883a0e24d234e`](https://github.com/vercel/sandbox/commit/83a53f4a2537b3b8afcda1742b2883a0e24d234e), [`c5a61f02715e299a5c742f49050ce35cb560b529`](https://github.com/vercel/sandbox/commit/c5a61f02715e299a5c742f49050ce35cb560b529), [`83a53f4a2537b3b8afcda1742b2883a0e24d234e`](https://github.com/vercel/sandbox/commit/83a53f4a2537b3b8afcda1742b2883a0e24d234e)]:
+  - @vercel/sandbox@5.3.0
+
 ## 5.2.0
 
 ### Minor Changes

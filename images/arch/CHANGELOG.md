@@ -1,5 +1,17 @@
 # sandbox-image-arch
 
+## 0.1.4
+
+### Patch Changes
+
+- Refresh the Ubuntu snapshot to 20261215T060000Z and dated Arch Linux and Amazon Linux bases. Update pnpm, uv, pip, GitHub CLI, Claude Code, Codex, pi, fx, and Vercel CLI for security fixes and maintenance improvements. Retain the existing Python source pins after the newer releases failed an archive CLI security regression check. ([#556](https://github.com/vercel/sandbox/pull/556))
+
+## 0.1.3
+
+### Patch Changes
+
+- Refresh the Ubuntu package snapshot to 20261208T060000Z, the Arch Linux base image to base-20261206.0.635019, and Claude Code to 2.1.339. The Ubuntu snapshot includes security updates for Expat, Zstandard, Git LFS, and shadow. ([#552](https://github.com/vercel/sandbox/pull/552))
+
 ## 0.1.2
 
 ### Patch Changes

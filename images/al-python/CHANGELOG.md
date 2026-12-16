@@ -1,5 +1,19 @@
 # sandbox-image-al-python
 
+## 1.0.5
+
+### Patch Changes
+
+- Refresh the Ubuntu snapshot to 20261215T060000Z and dated Arch Linux and Amazon Linux bases. Update pnpm, uv, pip, GitHub CLI, Claude Code, Codex, pi, fx, and Vercel CLI for security fixes and maintenance improvements. Retain the existing Python source pins after the newer releases failed an archive CLI security regression check. ([#556](https://github.com/vercel/sandbox/pull/556))
+
+- Refresh the Ubuntu snapshot to 20261216T060000Z for security fixes, update uv, Claude Code, and Codex, and refresh the dated Amazon Linux image digest. Keep the existing Python source pins because both newer maintenance releases failed the archive CLI security check. ([#577](https://github.com/vercel/sandbox/pull/577))
+
+## 1.0.4
+
+### Patch Changes
+
+- Refresh the Ubuntu package snapshot to 20261207T060000Z, uv to 0.13.13, and Claude Code to 2.1.337 in the managed images that use them. ([#547](https://github.com/vercel/sandbox/pull/547))
+
 ## 1.0.3
 
 ### Patch Changes

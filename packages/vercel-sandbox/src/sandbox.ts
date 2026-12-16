@@ -10,6 +10,7 @@ import { APIError } from "./api-client/api-error.js";
 import { type Credentials, getCredentials } from "./utils/get-credentials.js";
 import { getPrivateParams, type WithPrivate } from "./utils/types.js";
 import type {
+  SandboxFileWrite,
   SingleTagFilter,
   WithFetchOptions,
 } from "./api-client/api-client.js";
@@ -155,7 +156,7 @@ export interface BaseCreateSandboxParams {
   /**
    * Enable or disable automatic restore of the filesystem between sessions.
    */
-  persistent?: boolean | "processes";
+  persistent?: boolean;
   /**
    * Vercel managed credentials injected into the sandbox network policy.
    *
@@ -212,6 +213,11 @@ export interface SandboxCredentials {
    */
   npm?: true;
   /**
+   * Let code in the sandbox call Vercel AI Gateway as the sandbox's project,
+   * with no API key inside the sandbox.
+   */
+  aiGateway?: true;
+  /**
    * Let the sandbox use Git and the GitHub API on your repositories, with no
    * GitHub token inside the sandbox.
    *
@@ -239,8 +245,9 @@ export interface SandboxCredentials {
 export interface SandboxGitHubCredential {
   /**
    * Repositories the actions apply to, each as `owner/repository`.
+   * Defaults to the repository identified in `source.url`.
    */
-  repositories: string[];
+  repositories?: string[];
   /**
    * Everything the sandbox may do on the repositories.
    */
@@ -686,6 +693,14 @@ export class Sandbox implements ExecutionContext {
   }
 
   /**
+   * The Vercel managed credentials the sandbox has configured. Undefined when
+   * it has none.
+   */
+  public get credentials(): SandboxMetaData["credentials"] {
+    return this.sandbox.credentials;
+  }
+
+  /**
    * The default network policy of this sandbox.
    */
   public get networkPolicy(): NetworkPolicy | undefined {
@@ -779,6 +794,7 @@ export class Sandbox implements ExecutionContext {
     "use step";
     const credentials = await getCredentials(params);
     const client = new APIClient({
+      baseUrl: params?.baseUrl,
       teamId: credentials.teamId,
       token: credentials.token,
       fetch: params?.fetch,
@@ -868,6 +884,7 @@ export class Sandbox implements ExecutionContext {
     "use step";
     const credentials = await getCredentials(params);
     const client = new APIClient({
+      baseUrl: params?.baseUrl,
       teamId: credentials.teamId,
       token: credentials.token,
       fetch: params?.fetch,
@@ -943,6 +960,7 @@ export class Sandbox implements ExecutionContext {
     "use step";
     const credentials = await getCredentials(params);
     const client = new APIClient({
+      baseUrl: params.baseUrl,
       teamId: credentials.teamId,
       token: credentials.token,
       fetch: params.fetch,
@@ -996,6 +1014,7 @@ export class Sandbox implements ExecutionContext {
     "use step";
     const credentials = await getCredentials(params);
     const client = new APIClient({
+      baseUrl: params.baseUrl,
       teamId: credentials.teamId,
       token: credentials.token,
       fetch: params.fetch,
@@ -1093,6 +1112,7 @@ export class Sandbox implements ExecutionContext {
         // a new one.
         const credentials = await getCredentials(params);
         const client = new APIClient({
+          baseUrl: params.baseUrl,
           teamId: credentials.teamId,
           token: credentials.token,
           fetch: params.fetch,
@@ -1387,7 +1407,7 @@ export class Sandbox implements ExecutionContext {
    * Defaults to writing to /vercel/sandbox unless an absolute path is specified.
    * Writes files using the sandbox's default user.
    *
-   * @param files - Array of files with path, content, and optional mode (permissions)
+   * @param files - Files with a sandbox path, content or a local regular file path, and optional permissions.
    * @param opts - Optional parameters.
    * @param opts.signal - An AbortSignal to cancel the operation.
    * @returns A promise that resolves when the files are written
@@ -1399,11 +1419,7 @@ export class Sandbox implements ExecutionContext {
    * ]);
    */
   async writeFiles(
-    files: {
-      path: string;
-      content: string | Uint8Array;
-      mode?: number;
-    }[],
+    files: SandboxFileWrite[],
     opts?: { signal?: AbortSignal },
   ) {
     "use step";
@@ -1851,7 +1867,7 @@ export class Sandbox implements ExecutionContext {
    */
   async update(
     params: WithPrivate<{
-      persistent?: boolean | "processes";
+      persistent?: boolean;
       resources?: { vcpus?: number };
       timeout?: number;
       networkPolicy?: NetworkPolicy;
@@ -1944,8 +1960,19 @@ export class Sandbox implements ExecutionContext {
   /**
    * Delete this sandbox.
    *
+   * Like {@link Sandbox.stop}, this waits until the current session has
+   * stopped and released its attached drives, so a drive can be mounted on a
+   * new sandbox as soon as the promise resolves. Expect added latency while a
+   * running session shuts down. No snapshot is taken on the way down.
+   *
    * After deletion the instance becomes inert — all further API calls will
    * throw immediately.
+   *
+   * @example
+   * const sandbox = await Sandbox.create({ mounts: { "/data": drive } });
+   * await sandbox.delete();
+   * // The drive is already detached.
+   * await Sandbox.create({ mounts: { "/data": drive } });
    *
    * @param opts.deleteOrphanSnapshots - When true, the snapshots of this
    * sandbox that are not used by any other sandbox are deleted asynchronously

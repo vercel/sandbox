@@ -8,7 +8,7 @@ import {
 import { fail } from "../util/fail";
 import { readJsonInput } from "../util/read-json-input";
 
-export const CREDENTIAL_PROVIDERS = ["npm", "github"] as const;
+export const CREDENTIAL_PROVIDERS = ["npm", "ai-gateway", "github"] as const;
 export type CredentialProvider = (typeof CREDENTIAL_PROVIDERS)[number];
 
 function isCredentialProvider(value: string): value is CredentialProvider {
@@ -49,7 +49,7 @@ export const credentials = cmd.option({
   long: "credentials",
   type: cmd.optional(credentialProviderListType),
   description:
-    "Comma-separated Vercel managed credentials to inject into the sandbox network policy. npm lets the sandbox install your team's private packages. github (experimental) lets it use Git and the GitHub API on the repository of the current directory, which is cloned into the sandbox; the --credentials-github-* options change the repository, the actions, or the account.",
+    "Comma-separated Vercel managed credentials to inject into the sandbox network policy. npm lets the sandbox install your team's private packages. ai-gateway lets it call Vercel AI Gateway as the sandbox's project. github (experimental) lets it use Git and the GitHub API on the repository of the current directory, which is cloned into the sandbox; the --credentials-github-* options change the repository, the actions, or the account.",
 });
 
 /**
@@ -176,10 +176,12 @@ export const credentialsGithubActAs = cmd.option({
  * reads a file that uses every field listed here.
  */
 export const CREDENTIALS_FILE_SCHEMA = `The file holds the SDK's credentials option as JSON. Keys marked ? are optional; unknown keys are rejected.
-      credentials = { "npm"?: true, "github"?: [grant, ...] }
-      grant       = { "repositories": ["<OWNER/REPOSITORY>", ...], "actions": ["<action>", ...],
+      credentials = { "npm"?: true, "aiGateway"?: true, "github"?: [grant, ...] }
+      grant       = { "repositories"?: ["<OWNER/REPOSITORY>", ...], "actions": ["<action>", ...],
                       "actAs"?: "<GitHub username>" | "<numeric GitHub user ID>" }
     Each grant gives its actions on its repositories. Actions use their full names, as listed for --credentials-github-actions.
+    In the SDK, "repositories" defaults to the repository identified in source.url.
+    With --credentials-file, list repositories explicitly because the CLI does not set source.url.
     Example: {"github":[{"repositories":["acme/web"],"actions":["git:write","github:pull-request:create"],"actAs":"octocat"}]}`;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -227,12 +229,14 @@ function githubGrantIssues(grant: unknown, path: string): string[] {
   }
   return [
     ...unknownKeyIssues(grant, ["repositories", "actions", "actAs"], path),
-    ...listIssues(
-      grant.repositories,
-      `${path}.repositories`,
-      isGithubRepository,
-      "must be OWNER/REPOSITORY",
-    ),
+    ...("repositories" in grant
+      ? listIssues(
+          grant.repositories,
+          `${path}.repositories`,
+          isGithubRepository,
+          "must be OWNER/REPOSITORY",
+        )
+      : []),
     ...listIssues(
       grant.actions,
       `${path}.actions`,
@@ -255,11 +259,14 @@ function credentialsIssues(json: unknown): string[] {
     return ["must be an object"];
   }
   if (Object.keys(json).length === 0) {
-    return ["must request at least one of npm or github"];
+    return ["must request at least one of npm, aiGateway, or github"];
   }
   return [
-    ...unknownKeyIssues(json, ["npm", "github"], ""),
+    ...unknownKeyIssues(json, ["npm", "aiGateway", "github"], ""),
     ...("npm" in json && json.npm !== true ? ["npm: must be true"] : []),
+    ...("aiGateway" in json && json.aiGateway !== true
+      ? ["aiGateway: must be true"]
+      : []),
     ...(!("github" in json)
       ? []
       : !Array.isArray(json.github)
