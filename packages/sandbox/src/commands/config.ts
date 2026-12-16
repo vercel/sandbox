@@ -745,6 +745,15 @@ const listCommand = cmd.command({
       },
       { field: "Persistent", value: String(sandbox.persistent) },
       { field: "Network policy", value: String(networkPolicy) },
+      {
+        field: "Credentials",
+        value:
+          Object.keys(sandbox.credentials ?? {})
+            .map((name) =>
+              name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`),
+            )
+            .join(", ") || "-",
+      },
       { field: "Ports", value: formatPorts(sandbox) },
       {
         field: "Snapshot expiration",

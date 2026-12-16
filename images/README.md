@@ -13,6 +13,12 @@ Dockerfiles for Vercel Managed Images published to Vercel Container Registry (VC
 | [`vercel/sandbox/node:al-22\|24\|26`](./al-node) | `al-base`               | Node.js (major pinned), pnpm                              | `linux/amd64`                |
 | [`vercel/sandbox/python:al-3.13.1`](./al-python) | `al-base`               | Python 3.13.1, pip, venv, uv                              | `linux/amd64`                |
 
+## Labs images
+
+| Image                                     | Base                       | Contents                            | Platforms                    |
+| ----------------------------------------- | -------------------------- | ----------------------------------- | ---------------------------- |
+| [`vercel-labs/sandbox/dax:latest`](./dax) | `vercel/sandbox/universal` | build-essential, python3-setuptools | `linux/amd64`, `linux/arm64` |
+
 ## Pinned versions
 
 Image inputs are pinned in [`docker-bake.hcl`](./docker-bake.hcl). To change what an image
@@ -21,7 +27,7 @@ contains, change the value there.
 | Input                                                          | Pinned by                                                                          |
 | -------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | Base images (`ubuntu`, `archlinux`, `amazonlinux`, `oven/bun`) | Versioned tag and digest                                                           |
-| Tools (pnpm, uv, gh, coding agents, Node.js, fx)               | Exact version                                                                      |
+| Tools (pnpm, uv, gh, vercel, coding agents, Node.js, fx)       | Exact version                                                                      |
 | `yay`                                                          | `YAY_BIN_COMMIT`, a commit of the `yay-bin` AUR package                            |
 | Ubuntu packages                                                | `UBUNTU_SNAPSHOT`, a [snapshot.ubuntu.com](https://snapshot.ubuntu.com/) timestamp |
 | Packages pacman installs on Arch                               | Not pinned: Arch is a rolling release, so `pacman -Syu` installs current versions  |
@@ -41,6 +47,7 @@ docker buildx bake
 # Build a single image
 docker buildx bake node-24
 docker buildx bake universal
+docker buildx bake dax
 docker buildx bake python
 docker buildx bake python-315
 ```

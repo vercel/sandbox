@@ -69,7 +69,7 @@ interface CreateBody {
   resources?: { vcpus?: number };
   runtime?: string;
   image?: string;
-  persistent?: boolean | "processes";
+  persistent?: boolean;
   networkPolicy?: unknown;
   networkId?: string;
   env?: Record<string, string>;
@@ -403,8 +403,7 @@ export class MockServer {
 
     const record: SandboxRecord = {
       name,
-      persistent:
-        body.persistent === undefined ? false : body.persistent !== false,
+      persistent: body.persistent ?? false,
       region,
       failoverRegions: body.failoverRegions,
       vcpus: body.resources?.vcpus ?? 2,
@@ -477,10 +476,7 @@ export class MockServer {
     // Copy the source's config; any body field overrides the copied value.
     const record: SandboxRecord = {
       name,
-      persistent:
-        body.persistent === undefined
-          ? source.persistent
-          : body.persistent !== false,
+      persistent: body.persistent ?? source.persistent,
       region,
       failoverRegions,
       vcpus: body.resources?.vcpus ?? source.vcpus,
@@ -604,9 +600,7 @@ export class MockServer {
     if (body.failoverRegions !== undefined)
       record.failoverRegions = body.failoverRegions;
 
-    if (body.persistent !== undefined) {
-      record.persistent = body.persistent !== false;
-    }
+    if (body.persistent !== undefined) record.persistent = body.persistent;
     if (body.resources?.vcpus !== undefined) {
       record.vcpus = body.resources.vcpus;
       session.vcpus = body.resources.vcpus;
@@ -1104,7 +1098,11 @@ export class MockServer {
 
     if (op === "write") {
       const extractDir = getHeader(init, "x-cwd") ?? "/";
-      const entries = await extractTarGz(toBuffer(init?.body));
+      const body = init?.body;
+      const bytes = Buffer.isBuffer(body)
+        ? body
+        : Buffer.from(await new Response(body).arrayBuffer());
+      const entries = await extractTarGz(bytes);
       for (const entry of entries) {
         const abs = fs.resolvePath(extractDir, entry.name);
         const dir = abs.slice(0, abs.lastIndexOf("/")) || "/";
@@ -1231,13 +1229,6 @@ function readJson<T = Record<string, unknown>>(init?: RequestInit): T {
   const body = init?.body;
   if (body == null || body === "") return {} as T;
   return JSON.parse(typeof body === "string" ? body : String(body)) as T;
-}
-
-function toBuffer(body: unknown): Buffer {
-  if (Buffer.isBuffer(body)) return body;
-  if (body instanceof Uint8Array) return Buffer.from(body);
-  if (typeof body === "string") return Buffer.from(body);
-  return Buffer.from([]);
 }
 
 function getHeader(

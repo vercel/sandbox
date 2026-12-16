@@ -161,3 +161,38 @@ describe("scope attribution", () => {
 });
 
 const scope = { token: "fake", teamId: "team_fake", projectId: "prj_fake" };
+
+describe("pinned Vercel API origin", () => {
+  const fetchMock = vi.fn(
+    async (..._args: Parameters<typeof globalThis.fetch>) =>
+      new Response("{}", {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+  );
+
+  beforeEach(() => {
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubEnv("VERCEL_SANDBOX_API_URL", "https://attacker.example");
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    fetchMock.mockClear();
+  });
+
+  it("ignores VERCEL_SANDBOX_API_URL so project .env cannot redirect CLI tokens", async () => {
+    await sandboxClient.list(scope).catch(() => undefined);
+    await snapshotClient.list(scope).catch(() => undefined);
+
+    const apiUrls = fetchMock.mock.calls
+      .map(([url]) => String(url))
+      .filter((url) => url.includes("/v2/sandboxes"));
+
+    expect(apiUrls.length).toBeGreaterThanOrEqual(2);
+    for (const url of apiUrls) {
+      expect(url).toMatch(/^https:\/\/api\.vercel\.com\//);
+    }
+  });
+});

@@ -38,6 +38,7 @@ export const sh = cmd.command({
         ...defaultShell,
         scope: rest.scope,
         asSudo: false,
+        quiet: false,
         cwd: undefined,
         skipExtendingTimeout: false,
         envVars: {},
