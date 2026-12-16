@@ -794,6 +794,132 @@ describe("runCommand timeoutMs", () => {
   });
 });
 
+describe("runCommand maxOutputBytes", () => {
+  /**
+   * Builds a Sandbox with a mocked `runCommand` client method that emits fixed
+   * stdout and stderr chunks.
+   *
+   * @returns A Sandbox whose `runCommand` emits three 6-byte stdout chunks and one stderr chunk.
+   * @example
+   * const sandbox = makeSandboxWithLogs();
+   */
+  function makeSandboxWithLogs() {
+    const command = makeCommand();
+    const runCommandMock = vi.fn(
+      async ({
+        onLog,
+      }: {
+        onLog?: (log: { stream: "stdout" | "stderr"; data: string }) => void;
+      }) => {
+        onLog?.({ stream: "stdout", data: "aaaaaa" });
+        onLog?.({ stream: "stdout", data: "bbbbbb" });
+        onLog?.({ stream: "stdout", data: "cccccc" });
+        onLog?.({ stream: "stderr", data: "err\n" });
+
+        return {
+          command,
+          finished: Promise.resolve({ ...command, exitCode: 0 }),
+        };
+      },
+    );
+
+    return new Sandbox({
+      client: { runCommand: runCommandMock } as unknown as APIClient,
+      routes: [],
+      sandbox: makeSandboxMetadata(),
+      session: {} as any,
+      projectId: "test-project",
+    });
+  }
+
+  it("keeps only the last maxOutputBytes of stdout and keeps complete stderr", async () => {
+    const sandbox = makeSandboxWithLogs();
+
+    const result = await sandbox.runCommand({
+      cmd: "echo",
+      maxOutputBytes: 8,
+    });
+    const stdout = await result.stdout();
+
+    expect(Buffer.byteLength(stdout, "utf8")).toBe(8);
+    expect(stdout).toBe("bbcccccc");
+    await expect(result.stderr()).resolves.toBe("err\n");
+  });
+
+  it("writes full output to the stdout stream when maxOutputBytes trims the cached result", async () => {
+    const sandbox = makeSandboxWithLogs();
+    const stdoutStream = new PassThrough();
+    const chunks: Buffer[] = [];
+    stdoutStream.on("data", (chunk: Buffer) => {
+      chunks.push(chunk);
+    });
+
+    const result = await sandbox.runCommand({
+      cmd: "echo",
+      stdout: stdoutStream,
+      maxOutputBytes: 8,
+    });
+
+    expect(Buffer.concat(chunks).toString("utf8")).toBe("aaaaaabbbbbbcccccc");
+    await expect(result.stdout()).resolves.toBe("bbcccccc");
+  });
+
+  it("keeps full output when maxOutputBytes is unset", async () => {
+    const sandbox = makeSandboxWithLogs();
+
+    const result = await sandbox.runCommand({ cmd: "echo" });
+
+    await expect(result.stdout()).resolves.toBe("aaaaaabbbbbbcccccc");
+    await expect(result.stderr()).resolves.toBe("err\n");
+  });
+
+  it("starts trimmed stdout on a complete UTF-8 character within maxOutputBytes", async () => {
+    const command = makeCommand();
+    const runCommandMock = vi.fn(
+      async ({
+        onLog,
+      }: {
+        onLog?: (log: { stream: "stdout" | "stderr"; data: string }) => void;
+      }) => {
+        onLog?.({ stream: "stdout", data: "aébc" });
+
+        return {
+          command,
+          finished: Promise.resolve({ ...command, exitCode: 0 }),
+        };
+      },
+    );
+    const sandbox = new Sandbox({
+      client: { runCommand: runCommandMock } as unknown as APIClient,
+      routes: [],
+      sandbox: makeSandboxMetadata(),
+      session: {} as any,
+      projectId: "test-project",
+    });
+
+    const result = await sandbox.runCommand({
+      cmd: "echo",
+      maxOutputBytes: 3,
+    });
+    const stdout = await result.stdout();
+
+    expect(Buffer.byteLength(stdout, "utf8")).toBeLessThanOrEqual(3);
+    expect(stdout).not.toContain("\uFFFD");
+    expect(stdout).toBe("bc");
+  });
+
+  it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])(
+    "rejects with TypeError for invalid maxOutputBytes (%s)",
+    async (maxOutputBytes) => {
+      const sandbox = makeSandboxWithLogs();
+
+      await expect(
+        sandbox.runCommand({ cmd: "echo", maxOutputBytes }),
+      ).rejects.toThrow(TypeError);
+    },
+  );
+});
+
 describe("Sandbox.getOrCreate", () => {
   const CREDENTIALS = {
     token: "test-token",
