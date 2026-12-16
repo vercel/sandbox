@@ -1,5 +1,11 @@
 # sandbox-image-arch
 
+## 0.1.3
+
+### Patch Changes
+
+- Refresh the Ubuntu package snapshot to 20261208T060000Z, the Arch Linux base image to base-20261206.0.635019, and Claude Code to 2.1.339. The Ubuntu snapshot includes security updates for Expat, Zstandard, Git LFS, and shadow. ([#552](https://github.com/vercel/sandbox/pull/552))
+
 ## 0.1.2
 
 ### Patch Changes

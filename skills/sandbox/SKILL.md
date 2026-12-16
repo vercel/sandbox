@@ -193,6 +193,23 @@ await sandbox.runCommand("npm", ["install"]);
 - When the team has no npm credentials, creation fails with a 400 error.
 - CLI: `sandbox create --credentials=npm`.
 
+### With AI Gateway Credentials
+
+Pass `credentials: { aiGateway: true }` when the sandbox runs a coding agent or code that calls AI Gateway. Vercel injects a short-lived AI Gateway credential into the sandbox network policy, so requests authenticate with no API key inside the sandbox.
+
+```typescript
+const sandbox = await Sandbox.create({ credentials: { aiGateway: true } });
+await sandbox.runCommand("fx", [
+  "ask",
+  "Write a TypeScript function that debounces another function.",
+]);
+```
+
+- fx, Claude Code, Codex, OpenCode, and Pi in the default image work with no other configuration.
+- `AI_GATEWAY_API_KEY` holds a placeholder value in the sandbox. Leave it set.
+- When the network policy doesn't allow `ai-gateway.vercel.sh`, creation fails with a 400 error.
+- CLI: `sandbox create --credentials=ai-gateway`, or add an agent name such as `fx` to open it.
+
 ### From Tarball
 
 ```typescript
@@ -710,6 +727,10 @@ await sandbox.update({
 
 ## Deleting a Sandbox
 
+`delete()` is synchronous, like `stop()`: it blocks until the current session
+has stopped and released its attached drives, so the same drive can be mounted
+on a new sandbox right away. Unlike `stop()`, it doesn't snapshot the session.
+
 ```typescript
 // Permanently remove a sandbox. Its snapshots are kept until they expire.
 await sandbox.delete();
@@ -1012,7 +1033,7 @@ const result = await sandbox.runCommand({
 ## System Packages
 
 The default image includes Node.js 24, Bun, Python 3.14, pnpm, uv, Git, GitHub
-CLI, coding agents, and common development and debugging utilities.
+CLI, Vercel CLI, coding agents, and common development and debugging utilities.
 
 Install additional packages with sudo:
 

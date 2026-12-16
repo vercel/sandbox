@@ -88,6 +88,7 @@ describe("create codex", () => {
         project: "proj",
       }),
       asSudo: false,
+      quiet: false,
       skipExtendingTimeout: false,
       envVars: {},
       interactive: true,

@@ -29,6 +29,7 @@ Runs as the default `ubuntu` user (uid 1000) with passwordless sudo.
 
 - `curl`, `wget`
 - `git`, `git-lfs` (hooks pre-configured), `gh`
+- `vercel`
 - `jq`, `ripgrep`, `fzf`, `tree`, `file`, `less`
 - `vim`, `nano`, `tmux`
 - `rsync`
