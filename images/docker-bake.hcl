@@ -23,7 +23,7 @@ variable "UBUNTU_IMAGE" {
 }
 
 variable "UBUNTU_SNAPSHOT" {
-  default = "20261215T060000Z"
+  default = "20261216T060000Z"
 }
 
 variable "ARCH_IMAGE" {
@@ -31,7 +31,7 @@ variable "ARCH_IMAGE" {
 }
 
 variable "AMAZONLINUX_IMAGE" {
-  default = "amazonlinux:2023.12.20261209.0@sha256:0b8460a39462f1efd41152593a6aa68e48b6a203fe45784196656c0792bba11f"
+  default = "amazonlinux:2023.12.20261209.0@sha256:af3c5c05d9552f4dd69d60082a80e6e90a4b0b74687505cb27c8ead9df1a5d6c"
 }
 
 variable "BUN_IMAGE" {
@@ -71,7 +71,7 @@ variable "AL_PNPM_VERSION" {
 }
 
 variable "UV_VERSION" {
-  default = "0.13.15"
+  default = "0.13.16"
 }
 
 variable "PIP_VERSION" {
@@ -99,11 +99,11 @@ variable "GH_VERSION" {
 }
 
 variable "CLAUDE_CODE_VERSION" {
-  default = "2.1.347"
+  default = "2.1.348"
 }
 
 variable "CODEX_VERSION" {
-  default = "0.177.4"
+  default = "0.178.0"
 }
 
 variable "OPENCODE_VERSION" {
