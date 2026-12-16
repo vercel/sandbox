@@ -40,7 +40,10 @@ export function buildCredentials(args: CredentialsArgs): CredentialsRequest {
     return { credentials: credentialsFile };
   }
 
-  const npm = providers?.includes("npm") ? { npm: true as const } : undefined;
+  const credentials: SandboxCredentials = {
+    ...(providers?.includes("npm") && { npm: true }),
+    ...(providers?.includes("ai-gateway") && { aiGateway: true }),
+  };
 
   if (!providers?.includes("github")) {
     const orphan =
@@ -57,7 +60,7 @@ export function buildCredentials(args: CredentialsArgs): CredentialsRequest {
         "Add --credentials=github. The --credentials-github-* options change what it requests.",
       );
     }
-    return npm ? { credentials: npm } : {};
+    return providers?.length ? { credentials } : {};
   }
   if (repository === undefined) {
     fail(
@@ -69,7 +72,7 @@ export function buildCredentials(args: CredentialsArgs): CredentialsRequest {
 
   return {
     credentials: {
-      ...npm,
+      ...credentials,
       github: [
         {
           repositories: [repository],

@@ -10,6 +10,7 @@ export const connect = cmd.command({
     execArgs,
     "command",
     "args",
+    "quiet",
     "interactive",
     "tty",
     "detached",
@@ -19,6 +20,7 @@ export const connect = cmd.command({
   async handler(args) {
     return exec.handler({
       ...defaultShell,
+      quiet: false,
       interactive: true,
       detached: false,
       stdin: false,

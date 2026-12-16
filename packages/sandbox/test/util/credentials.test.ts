@@ -37,6 +37,12 @@ describe("buildCredentials", () => {
     });
   });
 
+  test("requests AI Gateway credentials for --credentials=ai-gateway", () => {
+    expect(buildCredentials({ ...empty, credentials: ["ai-gateway"] })).toEqual(
+      { credentials: { aiGateway: true } },
+    );
+  });
+
   test("--credentials=github requests the default actions on the repository and clones it", () => {
     expect(
       buildCredentials({
