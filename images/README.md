@@ -15,9 +15,9 @@ Dockerfiles for Vercel Managed Images published to Vercel Container Registry (VC
 
 ## Labs images
 
-| Image                                     | Base                       | Contents                                           | Platforms                    |
-| ----------------------------------------- | -------------------------- | -------------------------------------------------- | ---------------------------- |
-| [`vercel-labs/sandbox/dax:latest`](./dax) | `vercel/sandbox/universal` | C/C++ build toolchain (gcc, g++, make), setuptools | `linux/amd64`, `linux/arm64` |
+| Image                                     | Base                       | Contents                            | Platforms                    |
+| ----------------------------------------- | -------------------------- | ----------------------------------- | ---------------------------- |
+| [`vercel-labs/sandbox/dax:latest`](./dax) | `vercel/sandbox/universal` | build-essential, python3-setuptools | `linux/amd64`, `linux/arm64` |
 
 ## Pinned versions
 
