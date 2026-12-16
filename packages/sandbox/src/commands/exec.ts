@@ -28,6 +28,10 @@ export const args = {
     long: "sudo",
     description: "Give extended privileges to the command.",
   }),
+  quiet: cmd.flag({
+    long: "quiet",
+    description: "Do not echo the command to stderr.",
+  }),
   interactive: cmd.flag({
     long: "interactive",
     short: "i",
@@ -100,6 +104,7 @@ export const exec = cmd.command({
     cwd,
     args,
     asSudo,
+    quiet,
     sandbox: sandboxName,
     scope: { token, team, project },
     interactive,
@@ -153,7 +158,9 @@ export const exec = cmd.command({
         process.stdout.write(`${started.cmdId}\n`);
         return;
       }
-      console.error(printCommand(command, args));
+      if (!quiet) {
+        console.error(printCommand(command, args));
+      }
       const result = await sandbox.runCommand({
         cmd: command,
         args,
