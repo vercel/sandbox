@@ -177,9 +177,11 @@ export const credentialsGithubActAs = cmd.option({
  */
 export const CREDENTIALS_FILE_SCHEMA = `The file holds the SDK's credentials option as JSON. Keys marked ? are optional; unknown keys are rejected.
       credentials = { "npm"?: true, "aiGateway"?: true, "github"?: [grant, ...] }
-      grant       = { "repositories": ["<OWNER/REPOSITORY>", ...], "actions": ["<action>", ...],
+      grant       = { "repositories"?: ["<OWNER/REPOSITORY>", ...], "actions": ["<action>", ...],
                       "actAs"?: "<GitHub username>" | "<numeric GitHub user ID>" }
     Each grant gives its actions on its repositories. Actions use their full names, as listed for --credentials-github-actions.
+    In the SDK, "repositories" defaults to the repository identified in source.url.
+    With --credentials-file, list repositories explicitly because the CLI does not set source.url.
     Example: {"github":[{"repositories":["acme/web"],"actions":["git:write","github:pull-request:create"],"actAs":"octocat"}]}`;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -227,12 +229,14 @@ function githubGrantIssues(grant: unknown, path: string): string[] {
   }
   return [
     ...unknownKeyIssues(grant, ["repositories", "actions", "actAs"], path),
-    ...listIssues(
-      grant.repositories,
-      `${path}.repositories`,
-      isGithubRepository,
-      "must be OWNER/REPOSITORY",
-    ),
+    ...("repositories" in grant
+      ? listIssues(
+          grant.repositories,
+          `${path}.repositories`,
+          isGithubRepository,
+          "must be OWNER/REPOSITORY",
+        )
+      : []),
     ...listIssues(
       grant.actions,
       `${path}.actions`,

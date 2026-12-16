@@ -195,7 +195,9 @@ await sandbox.runCommand("npm", ["install"]);
 
 ### With GitHub Access (experimental)
 
-Pass `credentials: { github: [...] }` when the sandbox needs Git or the GitHub API on your repositories, for example for a coding agent that reads an issue and opens a pull request. Vercel sets up the access, so there is no GitHub token inside the sandbox. Each entry grants its `actions` on its `repositories`.
+Pass `credentials: { github: [...] }` when the sandbox needs Git or GitHub API access. For example, a coding agent can read an issue and open a pull request. Vercel sets up the access, so there is no GitHub token inside the sandbox.
+
+Each entry lists the allowed `actions`. The optional `repositories` field defaults to the repository identified in `source.url`, which is `acme/web` in this example.
 
 ```typescript
 import { Sandbox } from "@vercel/sandbox";
@@ -205,7 +207,6 @@ const sandbox = await Sandbox.create({
   credentials: {
     github: [
       {
-        repositories: ["acme/web"],
         actions: [
           "git:write",
           "github:issues:read",
@@ -217,7 +218,8 @@ const sandbox = await Sandbox.create({
 });
 ```
 
-- Vercel clones a `source` with these credentials when it's the HTTPS URL of a listed repository.
+- To grant access to multiple repositories, set `repositories` to a list such as `["acme/web", "acme/api"]`.
+- Vercel uses these credentials to clone an HTTPS Git source when the grant covers that repository.
 - `SANDBOX_GITHUB_CREDENTIAL_ACTIONS` lists every supported action. Request only what the task needs: `git:write` does not include `git:write-workflows` or `git:force-push`.
 - `actAs` chooses the GitHub account, as a numeric user ID or `"@username"`. When omitted, the API uses the GitHub account connected to the Vercel user who creates the sandbox, and creation fails if there is none. A caller that is not a user, such as a project OIDC token, must pass `actAs`.
 - Combine with npm: `credentials: { npm: true, github: [...] }`.
