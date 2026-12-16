@@ -78,6 +78,29 @@ describe("withRetry", () => {
     expectRetryTimes(requestTimes, 20_000);
   });
 
+  it("honors a Retry-After HTTP date before retrying a 429", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(0);
+    const requestTimes: number[] = [];
+    const rawFetch = vi.fn(async () => {
+      requestTimes.push(Date.now());
+      return requestTimes.length === 1
+        ? new Response(null, {
+            status: 429,
+            headers: { "Retry-After": new Date(20_000).toUTCString() },
+          })
+        : new Response(null, { status: 200 });
+    });
+
+    const responsePromise = withRetry(rawFetch)("https://example.com");
+    await vi.runAllTimersAsync();
+
+    await expect(responsePromise).resolves.toMatchObject({ status: 200 });
+    expect(rawFetch).toHaveBeenCalledTimes(2);
+    expect(requestTimes[1]).toBeGreaterThanOrEqual(20_400);
+    expect(requestTimes[1]).toBeLessThanOrEqual(20_800);
+  });
+
   it("aborts while waiting to retry", async () => {
     vi.useFakeTimers();
     const controller = new AbortController();
