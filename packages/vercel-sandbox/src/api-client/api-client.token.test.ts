@@ -26,11 +26,13 @@ describe("APIClient OIDC token refresh", () => {
   let fetchMock: ReturnType<typeof vi.fn<typeof fetch>>;
 
   beforeEach(() => {
+    delete process.env.VERCEL_SANDBOX_API_URL;
     getVercelOidcToken.mockReset();
     fetchMock = vi.fn<typeof fetch>(async () => new Response("{}"));
   });
 
   afterEach(() => {
+    delete process.env.VERCEL_SANDBOX_API_URL;
     vi.useRealTimers();
   });
 
@@ -142,5 +144,100 @@ describe("APIClient OIDC token refresh", () => {
 
     expect(getVercelOidcToken).not.toHaveBeenCalled();
     expect(authHeader(0)).toBe("Bearer vercel_personal_access_token");
+  });
+
+  it("treats explicit custom-endpoint JWTs with missing or expiring exp as opaque and preserves teamId", async () => {
+    const ambientVercelToken = jwt({
+      owner_id: "team_ambient",
+      project_id: "prj_ambient",
+      exp: nowSeconds() + 3600,
+    });
+    getVercelOidcToken.mockResolvedValue(ambientVercelToken);
+
+    for (const token of [
+      jwt({ owner_id: "team_claim", project_id: "prj_claim" }),
+      jwt({
+        owner_id: "team_claim",
+        project_id: "prj_claim",
+        exp: nowSeconds() + 60,
+      }),
+      jwt({
+        owner_id: "team_claim",
+        project_id: "prj_claim",
+        exp: nowSeconds() - 60,
+      }),
+      jwt({
+        owner_id: "team_claim",
+        project_id: "prj_claim",
+        exp: nowSeconds() + 3600,
+      }),
+    ]) {
+      fetchMock.mockClear();
+      getVercelOidcToken.mockClear();
+
+      const c = new TestClient({
+        baseUrl: "http://127.0.0.1:4567",
+        teamId: "team_explicit",
+        token,
+        fetch: fetchMock,
+      });
+
+      await c.send();
+      await c.send();
+
+      expect(getVercelOidcToken).not.toHaveBeenCalled();
+      expect(authHeader(0)).toBe(`Bearer ${token}`);
+      expect(authHeader(1)).toBe(`Bearer ${token}`);
+      const url = new URL(String(fetchMock.mock.calls[0][0]));
+      expect(url.searchParams.get("teamId")).toBe("team_explicit");
+    }
+  });
+
+  it("treats JWTs as opaque when custom baseUrl comes from VERCEL_SANDBOX_API_URL", async () => {
+    process.env.VERCEL_SANDBOX_API_URL = "https://custom-sandbox.example";
+    const token = jwt({ owner_id: "team_claim", project_id: "prj_claim" });
+    getVercelOidcToken.mockResolvedValue(
+      jwt({ owner_id: "team_ambient", exp: nowSeconds() + 3600 }),
+    );
+
+    const c = new TestClient({
+      teamId: "team_explicit",
+      token,
+      fetch: fetchMock,
+    });
+
+    await c.send();
+
+    expect(getVercelOidcToken).not.toHaveBeenCalled();
+    expect(authHeader(0)).toBe(`Bearer ${token}`);
+    const url = new URL(String(fetchMock.mock.calls[0][0]));
+    expect(url.searchParams.get("teamId")).toBe("team_explicit");
+  });
+
+  it("continues refreshing OIDC JWTs for Vercel API origins", async () => {
+    for (const baseUrl of [
+      undefined,
+      "https://api.vercel.com",
+      "https://vercel.com/api",
+    ]) {
+      fetchMock.mockClear();
+      getVercelOidcToken.mockClear();
+
+      const stale = jwt({ owner_id: "team_1", exp: nowSeconds() + 60 });
+      const fresh = jwt({ owner_id: "team_2", exp: nowSeconds() + 3600 });
+      getVercelOidcToken.mockResolvedValue(fresh);
+
+      const c = new TestClient({
+        baseUrl,
+        teamId: "team_fallback",
+        token: stale,
+        fetch: fetchMock,
+      });
+
+      await c.send();
+
+      expect(getVercelOidcToken).toHaveBeenCalledTimes(1);
+      expect(authHeader(0)).toBe(`Bearer ${fresh}`);
+    }
   });
 });

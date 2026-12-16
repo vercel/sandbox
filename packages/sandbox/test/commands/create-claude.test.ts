@@ -88,6 +88,7 @@ describe("create claude", () => {
         project: "proj",
       }),
       asSudo: false,
+      quiet: false,
       skipExtendingTimeout: false,
       envVars: {},
       interactive: true,

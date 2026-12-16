@@ -196,6 +196,7 @@ export const fork = cmd.command({
         ...defaultShell,
         scope,
         asSudo: false,
+        quiet: false,
         cwd: undefined,
         skipExtendingTimeout: false,
         envVars: {},

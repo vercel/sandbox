@@ -172,6 +172,7 @@ export class Snapshot {
     "use step";
     const credentials = await getCredentials(params);
     const client = new APIClient({
+      baseUrl: params?.baseUrl,
       teamId: credentials.teamId,
       token: credentials.token,
       fetch: params?.fetch,
@@ -210,14 +211,16 @@ export class Snapshot {
    * ```
    */
   static async tree(
-    params: { snapshotId: string } &
-      Partial<Parameters<APIClient["getSnapshotTree"]>[0]> &
+    params: { snapshotId: string } & Partial<
+      Parameters<APIClient["getSnapshotTree"]>[0]
+    > &
       Partial<Credentials> &
       WithFetchOptions,
   ) {
     "use step";
     const credentials = await getCredentials(params);
     const client = new APIClient({
+      baseUrl: params.baseUrl,
       teamId: credentials.teamId,
       token: credentials.token,
       fetch: params.fetch,
@@ -252,6 +255,7 @@ export class Snapshot {
     "use step";
     const credentials = await getCredentials(params);
     const client = new APIClient({
+      baseUrl: params.baseUrl,
       teamId: credentials.teamId,
       token: credentials.token,
       fetch: params.fetch,

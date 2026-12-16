@@ -2,6 +2,10 @@ variable "REGISTRY" {
   default = "vcr.vercel.com/vercel/sandbox"
 }
 
+variable "LABS_REGISTRY" {
+  default = "vcr.vercel.com/vercel-labs/sandbox"
+}
+
 variable "TAG_SUFFIX" {
   default = ""
 }
@@ -19,15 +23,15 @@ variable "UBUNTU_IMAGE" {
 }
 
 variable "UBUNTU_SNAPSHOT" {
-  default = "20261204T060000Z"
+  default = "20261216T060000Z"
 }
 
 variable "ARCH_IMAGE" {
-  default = "archlinux:base-20261129.0.632636@sha256:2c5ac1ad1892a11f26b77c0de62d15556ab4b11e97c166db9706f13e35ab77a7"
+  default = "archlinux:base-20261213.0.638843@sha256:41533ff3bb032b592d715e3b9cb77853bb2135778af096eb618cec6e80eac08c"
 }
 
 variable "AMAZONLINUX_IMAGE" {
-  default = "amazonlinux:2023.12.20261127.0@sha256:3d8551cc614021b91b8079a8924cc32b8e95c556da686740db2ac38dec438987"
+  default = "amazonlinux:2023.12.20261209.0@sha256:af3c5c05d9552f4dd69d60082a80e6e90a4b0b74687505cb27c8ead9df1a5d6c"
 }
 
 variable "BUN_IMAGE" {
@@ -37,9 +41,9 @@ variable "BUN_IMAGE" {
 variable "NODE_VERSIONS" {
   type = map(string)
   default = {
-    "22" = "22.23.5"
-    "24" = "24.23.0"
-    "26" = "26.14.0"
+    "22" = "22.24.0"
+    "24" = "24.24.0"
+    "26" = "26.15.0"
   }
 }
 
@@ -59,19 +63,19 @@ variable "PYTHON_VERSIONS" {
 }
 
 variable "PNPM_VERSION" {
-  default = "11.29.0"
+  default = "11.29.1"
 }
 
 variable "AL_PNPM_VERSION" {
-  default = "10.34.9"
+  default = "10.34.10"
 }
 
 variable "UV_VERSION" {
-  default = "0.13.12"
+  default = "0.13.16"
 }
 
 variable "PIP_VERSION" {
-  default = "26.3"
+  default = "26.3.1"
 }
 
 variable "SETUPTOOLS_VERSION" {
@@ -91,15 +95,15 @@ variable "AL_GIT_VERSION" {
 }
 
 variable "GH_VERSION" {
-  default = "2.106.1"
+  default = "2.107.0"
 }
 
 variable "CLAUDE_CODE_VERSION" {
-  default = "2.1.336"
+  default = "2.1.348"
 }
 
 variable "CODEX_VERSION" {
-  default = "0.174.0"
+  default = "0.178.0"
 }
 
 variable "OPENCODE_VERSION" {
@@ -107,11 +111,15 @@ variable "OPENCODE_VERSION" {
 }
 
 variable "PI_VERSION" {
-  default = "1.8.0"
+  default = "1.10.0"
 }
 
 variable "FX_VERSION" {
-  default = "0.0.18"
+  default = "0.0.20"
+}
+
+variable "VERCEL_CLI_VERSION" {
+  default = "69.2.0"
 }
 
 variable "YAY_BIN_COMMIT" {
@@ -119,7 +127,7 @@ variable "YAY_BIN_COMMIT" {
 }
 
 group "default" {
-  targets = ["runtimes", "vmi"]
+  targets = ["runtimes", "vmi", "labs"]
 }
 
 group "runtimes" {
@@ -128,6 +136,10 @@ group "runtimes" {
 
 group "vmi" {
   targets = ["ubuntu", "node", "python", "universal", "arch"]
+}
+
+group "labs" {
+  targets = ["dax"]
 }
 
 target "_common" {
@@ -224,6 +236,21 @@ target "universal" {
     PYTHON_VERSION      = "3.14"
     UBUNTU_SNAPSHOT     = UBUNTU_SNAPSHOT
     UV_VERSION          = UV_VERSION
+    VERCEL_CLI_VERSION  = VERCEL_CLI_VERSION
+  }
+}
+
+target "dax" {
+  inherits = ["_common"]
+  context  = "dax"
+  tags     = ["${LABS_REGISTRY}/dax:latest${TAG_SUFFIX}"]
+
+  contexts = {
+    base = "target:universal"
+  }
+
+  args = {
+    UBUNTU_SNAPSHOT = UBUNTU_SNAPSHOT
   }
 }
 

@@ -88,7 +88,7 @@ describe("detached command lifecycle", () => {
     },
   );
 
-  test("detached exec prints the ID and does not wait for the command", async () => {
+  test("detached exec still prints the ID with --quiet and does not wait", async () => {
     const output = vi
       .spyOn(process.stdout, "write")
       .mockImplementation(() => true);
@@ -100,6 +100,7 @@ describe("detached command lifecycle", () => {
         args: ["server.js"],
         scope,
         asSudo: false,
+        quiet: true,
         interactive: false,
         detached: true,
         stdin: false,
