@@ -2,6 +2,10 @@ variable "REGISTRY" {
   default = "vcr.vercel.com/vercel/sandbox"
 }
 
+variable "LABS_REGISTRY" {
+  default = "vcr.vercel.com/vercel-labs/sandbox"
+}
+
 variable "TAG_SUFFIX" {
   default = ""
 }
@@ -123,7 +127,7 @@ variable "YAY_BIN_COMMIT" {
 }
 
 group "default" {
-  targets = ["runtimes", "vmi"]
+  targets = ["runtimes", "vmi", "labs"]
 }
 
 group "runtimes" {
@@ -132,6 +136,10 @@ group "runtimes" {
 
 group "vmi" {
   targets = ["ubuntu", "node", "python", "universal", "arch"]
+}
+
+group "labs" {
+  targets = ["dax"]
 }
 
 target "_common" {
@@ -229,6 +237,20 @@ target "universal" {
     UBUNTU_SNAPSHOT     = UBUNTU_SNAPSHOT
     UV_VERSION          = UV_VERSION
     VERCEL_CLI_VERSION  = VERCEL_CLI_VERSION
+  }
+}
+
+target "dax" {
+  inherits = ["_common"]
+  context  = "dax"
+  tags     = ["${LABS_REGISTRY}/dax:latest${TAG_SUFFIX}"]
+
+  contexts = {
+    base = "target:universal"
+  }
+
+  args = {
+    UBUNTU_SNAPSHOT = UBUNTU_SNAPSHOT
   }
 }
 

@@ -284,6 +284,8 @@ importers:
 
   images/arch: {}
 
+  images/dax: {}
+
   images/node: {}
 
   images/python: {}
