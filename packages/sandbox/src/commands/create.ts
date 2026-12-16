@@ -118,6 +118,10 @@ export const create = cmd.command({
       command: `sandbox create --credentials=npm`,
     },
     {
+      description: "Create a sandbox and open fx with AI Gateway credentials",
+      command: `sandbox create --credentials=ai-gateway fx`,
+    },
+    {
       description:
         "Create a sandbox that clones the GitHub repository of the current directory and can open pull requests on it",
       command: `sandbox create --credentials=github`,
@@ -304,6 +308,7 @@ export const create = cmd.command({
             : defaultShell),
           scope,
           asSudo: false,
+          quiet: false,
           cwd: undefined,
           skipExtendingTimeout: false,
           envVars: launcher ? { ...launcher.env, ...envVars } : {},

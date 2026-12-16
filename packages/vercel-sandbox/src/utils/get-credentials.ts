@@ -1,4 +1,4 @@
-import { getVercelOidcToken } from "@vercel/oidc";
+import { getVercelOidcToken, getVercelOidcTokenSync } from "@vercel/oidc";
 import { decodeBase64Url } from "./decode-base64-url.js";
 import { z } from "zod";
 import {
@@ -6,6 +6,7 @@ import {
   shouldPromptForCredentials,
 } from "./dev-credentials.js";
 import { getEnvironmentCredentials } from "../auth/environment.js";
+import { isCustomBaseUrl, resolveBaseUrl } from "../api-client/base-client.js";
 
 export interface Credentials {
   /**
@@ -57,10 +58,34 @@ export class VercelOidcContextError extends Error {
   }
 }
 
+function getCustomEndpointCredentials(resolvedBaseUrl: string): Credentials {
+  // Only use credentials explicitly passed via the runtime context or env vars.
+  // Never call async getVercelOidcToken(), which falls back to .vercel/ project
+  // links, on-disk token caches, or stored CLI logins.
+  try {
+    const token = getVercelOidcTokenSync();
+    return getCredentialsFromOIDCToken(token);
+  } catch {
+    const { token, teamId, projectId } = getEnvironmentCredentials();
+    if (token && teamId && projectId) {
+      return { token, teamId, projectId };
+    }
+    throw new Error(
+      `Cannot use stored Vercel CLI credentials or interactive login with custom baseUrl "${resolvedBaseUrl}". Provide explicit credentials, or set VERCEL_OIDC_TOKEN or VERCEL_TOKEN (with VERCEL_ORG_ID/VERCEL_TEAM_ID and VERCEL_PROJECT_ID).`,
+    );
+  }
+}
+
 async function getVercelToken(opts: {
   teamId?: string;
   projectId?: string;
+  baseUrl?: string;
 }): Promise<Credentials> {
+  const resolvedBaseUrl = resolveBaseUrl(opts.baseUrl);
+  if (isCustomBaseUrl(resolvedBaseUrl)) {
+    return getCustomEndpointCredentials(resolvedBaseUrl);
+  }
+
   try {
     const token = await getVercelOidcToken({
       team: opts.teamId,
@@ -68,11 +93,11 @@ async function getVercelToken(opts: {
     });
     return getCredentialsFromOIDCToken(token);
   } catch (error) {
+    const { token, teamId, projectId } = getEnvironmentCredentials();
+    if (token && teamId && projectId) {
+      return { token, teamId, projectId };
+    }
     if (!shouldPromptForCredentials()) {
-      const { token, teamId, projectId } = getEnvironmentCredentials();
-      if (token && teamId && projectId) {
-        return { token, teamId, projectId };
-      }
       if (process.env.VERCEL_URL) {
         throw new VercelOidcContextError(error);
       } else {
@@ -89,12 +114,12 @@ async function getVercelToken(opts: {
  *
  * 1. By passing an object with the `teamId`, `token`, and `projectId` properties.
  * 2. By using an environment variable VERCEL_OIDC_TOKEN.
- * 3. Where the SDK can't prompt for a login, such as in CI, by using the
- *    environment variables VERCEL_TOKEN, VERCEL_ORG_ID (or VERCEL_TEAM_ID),
- *    and VERCEL_PROJECT_ID.
+ * 3. By using the environment variables VERCEL_TOKEN, VERCEL_ORG_ID (or
+ *    VERCEL_TEAM_ID), and VERCEL_PROJECT_ID.
  *
  * Earlier methods take precedence over later ones. If none of them provides
- * credentials, an error is thrown.
+ * credentials, an error is thrown (or, in interactive local terminals against
+ * Vercel's API, the SDK prompts to log in).
  */
 export async function getCredentials(params?: unknown): Promise<Credentials> {
   const credentials = getCredentialsFromParams(params ?? {});
@@ -116,6 +141,13 @@ export async function getCredentials(params?: unknown): Promise<Credentials> {
       "projectId" in params &&
       typeof params.projectId === "string"
         ? params.projectId
+        : undefined,
+    baseUrl:
+      params &&
+      typeof params === "object" &&
+      "baseUrl" in params &&
+      typeof params.baseUrl === "string"
+        ? params.baseUrl
         : undefined,
   });
 

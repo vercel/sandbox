@@ -383,6 +383,7 @@ export const Sandbox = z.object({
       deleteEvicted: z.boolean().optional(),
     })
     .optional(),
+  credentials: z.record(z.string(), z.unknown()).optional(),
 });
 
 export type SandboxMetaData = z.infer<typeof Sandbox>;

@@ -14,6 +14,11 @@ const args = {
   // `timeout` is omitted because it collides with Create's `--timeout`
   // (sandbox lifetime).
   ...omit(execArgs, "sandbox", "timeout", "detached", "stdin"),
+  quiet: cmd.flag({
+    long: "quiet",
+    description:
+      "Do not print the sandbox creation summary or echo the command.",
+  }),
   removeAfterUse: cmd.flag({
     long: "rm",
     description: "Automatically remove the sandbox when the command exits.",
@@ -32,6 +37,13 @@ export const run = cmd.command({
       throw new Error("--rm and --stop are mutually exclusive.");
     }
 
+    const createOptions = {
+      ...rest,
+      agent: undefined,
+      nonPersistent: rest.nonPersistent || removeAfterUse,
+      silent: rest.silent || rest.quiet,
+      __printConnectHint: false,
+    };
     let sandbox: Sandbox;
     // A sandbox gets its GitHub access when it is created. Running in an
     // existing one would ignore the request, and the command could then have
@@ -62,23 +74,13 @@ export const run = cmd.command({
           error.cause instanceof APIError &&
           error.cause.response.status === 404
         ) {
-          sandbox = await create.handler({
-            ...rest,
-            agent: undefined,
-            nonPersistent: rest.nonPersistent || removeAfterUse,
-            __printConnectHint: false,
-          } as Parameters<typeof create.handler>[0]);
+          sandbox = await create.handler(createOptions);
         } else {
           throw error;
         }
       }
     } else {
-      sandbox = await create.handler({
-        ...rest,
-        agent: undefined,
-        nonPersistent: rest.nonPersistent || removeAfterUse,
-        __printConnectHint: false,
-      } as Parameters<typeof create.handler>[0]);
+      sandbox = await create.handler(createOptions);
     }
 
     try {

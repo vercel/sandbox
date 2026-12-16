@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { Sandbox } from "./sandbox";
 import { Drive } from "./drive";
@@ -11,6 +13,17 @@ describe("Sandbox (real SDK over mock fetch)", () => {
     const result = await sandbox.runCommand("echo", ["hi"]);
     expect(await result.stdout()).toBe("hi\n");
     await sandbox.stop();
+  });
+
+  test("writeFiles streams a local file into the sandbox", async () => {
+    const sandbox = await Sandbox.create({ name: uniq() });
+    const localPath = fileURLToPath(import.meta.url);
+    const path = "/tmp/upload";
+    await sandbox.writeFiles([{ path, localPath, content: undefined }]);
+    expect(await sandbox.readFileToBuffer({ path })).toEqual(
+      await readFile(localPath),
+    );
+    await sandbox.delete();
   });
 
   test("create defaults the region and honors an explicit region", async () => {

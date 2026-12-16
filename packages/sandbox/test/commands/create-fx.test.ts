@@ -90,6 +90,7 @@ describe("create fx", () => {
         projectSlug: undefined,
       },
       asSudo: false,
+      quiet: false,
       skipExtendingTimeout: false,
       envVars: {},
       interactive: true,

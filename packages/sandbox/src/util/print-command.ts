@@ -1,5 +1,7 @@
-import chalk from "chalk";
+import { chalkStderr } from "chalk";
 
 export function printCommand(command: string, args: string[]) {
-  return chalk.gray(chalk.dim("$ ") + [command, ...args].join(" "));
+  const line = [command, ...args].join(" ");
+  if (process.env.NO_COLOR) return `$ ${line}`;
+  return chalkStderr.gray(chalkStderr.dim("$ ") + line);
 }

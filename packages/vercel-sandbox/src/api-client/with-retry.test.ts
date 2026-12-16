@@ -6,6 +6,24 @@ afterEach(() => {
 });
 
 describe("withRetry", () => {
+  it("reports the final error when retry responses were closed", async () => {
+    vi.useFakeTimers();
+    const failure = new Error("connection closed");
+    const rawFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockRejectedValueOnce(failure);
+    const closeRetryResponse = vi.fn(async () => {});
+    const outcome = expect(
+      withRetry(rawFetch)("https://example.com", { closeRetryResponse }),
+    ).rejects.toBe(failure);
+
+    await vi.runAllTimersAsync();
+    await outcome;
+    expect(closeRetryResponse).toHaveBeenCalledTimes(2);
+  });
+
   it("makes two retries with randomized backoff", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(0);

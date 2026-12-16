@@ -52,7 +52,10 @@ export async function buildCredentials(
     return { credentials: credentialsFile };
   }
 
-  const npm = providers?.includes("npm") ? { npm: true as const } : undefined;
+  const credentials: SandboxCredentials = {
+    ...(providers?.includes("npm") && { npm: true }),
+    ...(providers?.includes("ai-gateway") && { aiGateway: true }),
+  };
 
   if (!providers?.includes("github")) {
     if (githubOptions.length > 0) {
@@ -61,7 +64,7 @@ export async function buildCredentials(
         "Add --credentials=github. The --credentials-github-* options change what it requests.",
       );
     }
-    return npm ? { credentials: npm } : {};
+    return providers?.length ? { credentials } : {};
   }
 
   if (credentialsGithubRepository !== undefined) {
@@ -85,7 +88,7 @@ export async function buildCredentials(
   };
 
   return {
-    credentials: { ...npm, github: [grant] },
+    credentials: { ...credentials, github: [grant] },
     source: { type: "git", url: `https://github.com/${repository}.git` },
   };
 }
