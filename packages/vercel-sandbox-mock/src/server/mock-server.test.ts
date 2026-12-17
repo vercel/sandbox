@@ -537,17 +537,10 @@ describe("MockServer routing", () => {
 
       // A second snapshot becomes the sandbox's current one, and the fork
       // restores from it, so only the first snapshot is an orphan.
-      const resumed = await j(
-        await call("GET", "/v2/sandboxes/orphan-sb?resume=true"),
-      );
       const forked = await j(
-        await call(
-          "POST",
-          `/v2/sandboxes/sessions/${resumed.session.id}/snapshot`,
-          {
-            body: {},
-          },
-        ),
+        await call("POST", `/v2/sandboxes/sessions/${session.id}/snapshot`, {
+          body: {},
+        }),
       );
       await call("POST", "/v2/sandboxes/orphan-sb/fork", {
         body: { name: "orphan-sb-fork" },

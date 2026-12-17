@@ -1349,7 +1349,7 @@ sandbox remove <name> --delete-orphan-snapshots  # Also delete snapshots no othe
 sandbox sessions list <name>
 
 # Snapshots
-sandbox snapshot <name>                      # Snapshot while keeping the sandbox running
+sandbox snapshot <name>
 sandbox snapshot --stop <name>               # Snapshot and stop the sandbox
 sandbox snapshots list --name <name>
 sandbox snapshots get <snapshot-id>

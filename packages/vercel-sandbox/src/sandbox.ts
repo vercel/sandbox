@@ -461,7 +461,7 @@ export class Sandbox implements ExecutionContext {
   /**
    * In-flight resume promise, used to deduplicate concurrent resume calls.
    */
-  private resumePromise: Promise<void> | null = null;
+  private resumePromise: Promise<Session> | null = null;
 
   /**
    * Internal Session instance for the current VM.
@@ -1190,9 +1190,9 @@ export class Sandbox implements ExecutionContext {
   }
 
   /**
-   * Resume this sandbox by creating a new session via `getSandbox`.
+   * Resume this sandbox by fetching or creating a running session via `getSandbox`.
    */
-  private async resume(signal?: AbortSignal): Promise<void> {
+  private async resume(signal?: AbortSignal): Promise<Session> {
     if (!this.resumePromise) {
       this.resumePromise = this.doResume(signal).finally(() => {
         this.resumePromise = null;
@@ -1201,7 +1201,7 @@ export class Sandbox implements ExecutionContext {
     return this.resumePromise;
   }
 
-  private async doResume(signal?: AbortSignal): Promise<void> {
+  private async doResume(signal?: AbortSignal): Promise<Session> {
     const client = await this.ensureClient();
     const response = await client.getSandbox({
       name: this.sandbox.name,
@@ -1209,42 +1209,46 @@ export class Sandbox implements ExecutionContext {
       resume: true,
       signal,
     });
-    this.session = new Session({
+    const session = new Session({
       client,
       routes: response.json.routes,
       session: response.json.session,
     });
+    this.session = session;
     if (this.onResume && response.json.resumed) {
       await this.onResume(this);
     }
+    return session;
   }
 
   /**
-   * Execute `fn`, and if the session is stopped/stopping/snapshotting, resume and retry.
+   * Execute `fn` against the current session. If the session is stopped,
+   * stopping, or shutting down for a snapshot, resume into a new session and
+   * retry once. If resuming returns the same running session (for example,
+   * during a concurrent live snapshot), rethrow the original error.
    */
   private async withResume<T>(
-    fn: () => Promise<T>,
+    fn: (session: Session) => Promise<T>,
     signal?: AbortSignal,
   ): Promise<T> {
-    if (!this.session) {
-      await this.resume(signal);
-    }
-    const sessionId = this.session?.sessionId;
+    const session = this.session ?? (await this.resume(signal));
     try {
-      return await fn();
+      return await fn(session);
     } catch (err) {
-      if (
+      const canResume =
         isSandboxStoppedError(err) ||
         isSandboxStoppingError(err) ||
-        isSandboxSnapshottingError(err)
-      ) {
-        await this.resume(signal);
-        if (sessionId !== undefined && this.session?.sessionId === sessionId) {
-          throw err;
-        }
-        return fn();
+        isSandboxSnapshottingError(err);
+      if (!canResume) {
+        throw err;
       }
-      throw err;
+
+      const nextSession = await this.resume(signal);
+      if (nextSession.sessionId === session.sessionId) {
+        throw err;
+      }
+
+      return fn(nextSession);
     }
   }
 
@@ -1294,7 +1298,7 @@ export class Sandbox implements ExecutionContext {
         ? opts?.signal
         : commandOrParams.signal;
     return this.withResume(
-      () => this.session!.runCommand(commandOrParams as any, args, opts),
+      (session) => session.runCommand(commandOrParams as any, args, opts),
       signal,
     );
   }
@@ -1312,7 +1316,7 @@ export class Sandbox implements ExecutionContext {
   ): Promise<Command> {
     "use step";
     return this.withResume(
-      () => this.session!.getCommand(cmdId, opts),
+      (session) => session.getCommand(cmdId, opts),
       opts?.signal,
     );
   }
@@ -1326,7 +1330,10 @@ export class Sandbox implements ExecutionContext {
    */
   async mkDir(path: string, opts?: { signal?: AbortSignal }): Promise<void> {
     "use step";
-    return this.withResume(() => this.session!.mkDir(path, opts), opts?.signal);
+    return this.withResume(
+      (session) => session.mkDir(path, opts),
+      opts?.signal,
+    );
   }
 
   /**
@@ -1341,7 +1348,7 @@ export class Sandbox implements ExecutionContext {
   }): Promise<{ url: string; token: string }> {
     "use step";
     return this.withResume(
-      () => this.session!.openInteractive(opts),
+      (session) => session.openInteractive(opts),
       opts?.signal,
     );
   }
@@ -1360,7 +1367,7 @@ export class Sandbox implements ExecutionContext {
   ): Promise<NodeJS.ReadableStream | null> {
     "use step";
     return this.withResume(
-      () => this.session!.readFile(file, opts),
+      (session) => session.readFile(file, opts),
       opts?.signal,
     );
   }
@@ -1379,7 +1386,7 @@ export class Sandbox implements ExecutionContext {
   ): Promise<Buffer | null> {
     "use step";
     return this.withResume(
-      () => this.session!.readFileToBuffer(file, opts),
+      (session) => session.readFileToBuffer(file, opts),
       opts?.signal,
     );
   }
@@ -1401,7 +1408,7 @@ export class Sandbox implements ExecutionContext {
   ): Promise<string | null> {
     "use step";
     return this.withResume(
-      () => this.session!.downloadFile(src, dst, opts),
+      (session) => session.downloadFile(src, dst, opts),
       opts?.signal,
     );
   }
@@ -1428,7 +1435,7 @@ export class Sandbox implements ExecutionContext {
   ) {
     "use step";
     return this.withResume(
-      () => this.session!.writeFiles(files, opts),
+      (session) => session.writeFiles(files, opts),
       opts?.signal,
     );
   }
@@ -1503,12 +1510,10 @@ export class Sandbox implements ExecutionContext {
     opts?: { signal?: AbortSignal },
   ): Promise<NetworkPolicy> {
     "use step";
-    await this.withResume(
-      () => this.session!.update({ networkPolicy: networkPolicy }, opts),
-      opts?.signal,
-    );
-
-    return this.session!.networkPolicy!;
+    return this.withResume(async (session) => {
+      await session.update({ networkPolicy: networkPolicy }, opts);
+      return session.networkPolicy!;
+    }, opts?.signal);
   }
 
   /**
@@ -1533,7 +1538,7 @@ export class Sandbox implements ExecutionContext {
   ): Promise<void> {
     "use step";
     return this.withResume(
-      () => this.session!.extendTimeout(duration, opts),
+      (session) => session.extendTimeout(duration, opts),
       opts?.signal,
     );
   }
@@ -1847,7 +1852,7 @@ export class Sandbox implements ExecutionContext {
     signal?: AbortSignal;
   }): Promise<Snapshot> {
     "use step";
-    return this.withResume(() => this.session!.snapshot(opts), opts?.signal);
+    return this.withResume((session) => session.snapshot(opts), opts?.signal);
   }
 
   /**

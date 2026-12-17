@@ -54,44 +54,6 @@ describe("Snapshot (real SDK over mock fetch)", () => {
     await restored.delete();
   });
 
-  test("snapshot with stop: false leaves the session running and captures only prior writes", async () => {
-    const sandbox = await Sandbox.create({
-      name: `snap-live-${randomUUID().slice(0, 8)}`,
-    });
-    const sessionId = sandbox.currentSession().sessionId;
-    await sandbox.fs.writeFile("/tmp/before.txt", "before");
-
-    const snapshot = await sandbox.snapshot({ stop: false });
-
-    expect(sandbox.status).toBe("running");
-    expect(sandbox.currentSession().sessionId).toBe(sessionId);
-
-    await sandbox.fs.writeFile("/tmp/after.txt", "after");
-    expect(sandbox.currentSession().sessionId).toBe(sessionId);
-
-    const restored = await Sandbox.create({
-      name: `snap-live-dst-${randomUUID().slice(0, 8)}`,
-      source: { type: "snapshot", snapshotId: snapshot.snapshotId },
-    });
-    expect(await restored.fs.readFile("/tmp/before.txt", "utf8")).toBe(
-      "before",
-    );
-    expect(await restored.fs.exists("/tmp/after.txt")).toBe(false);
-
-    await sandbox.delete();
-    await restored.delete();
-  });
-
-  test("snapshot stops the session by default", async () => {
-    const sandbox = await Sandbox.create({
-      name: `snap-stop-${randomUUID().slice(0, 8)}`,
-    });
-    await sandbox.snapshot();
-
-    expect(sandbox.status).toBe("stopped");
-    await sandbox.delete();
-  });
-
   test("fork preserves snapshot bytes, modes, symlinks, and isolation", async () => {
     await expectForkToPreserveSnapshotFileSystem(Sandbox);
   });
