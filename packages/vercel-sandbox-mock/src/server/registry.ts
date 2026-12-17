@@ -71,7 +71,10 @@ export interface SandboxRecord {
   runtime?: string;
   timeout: number;
   tags?: Record<string, string>;
-  mounts?: Record<string, { drive: string; mode: "snapshot" | "read-write" }>;
+  mounts?: Record<
+    string,
+    { drive: string; mode: "snapshot" | "read-write"; snapshot?: string }
+  >;
   networkPolicy?: unknown;
   networkId?: string;
   cwd: string;

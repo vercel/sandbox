@@ -2,6 +2,7 @@ import { commandMetadata } from "../command-metadata";
 import * as cmd from "cmd-ts";
 import { DEFAULT_SANDBOX_REGION, Sandbox } from "@vercel/sandbox";
 import { sandboxClient } from "../client";
+import { formatMounts } from "../args/drive";
 import { scope } from "../args/scope";
 import chalk, { ChalkInstance } from "chalk";
 import ora from "ora";
@@ -195,15 +196,3 @@ const SandboxStatusColor: Record<Sandbox["status"], ChalkInstance> = {
   snapshotting: chalk.blue,
   aborted: chalk.gray.dim,
 };
-
-function formatMounts(mounts: Sandbox["mounts"]): string {
-  if (!mounts || Object.keys(mounts).length === 0) {
-    return "-";
-  }
-
-  return Object.entries(mounts)
-    .map(
-      ([path, mount]) => `${mount.drive}:${path}:${mount.mode ?? "read-write"}`,
-    )
-    .join(", ");
-}

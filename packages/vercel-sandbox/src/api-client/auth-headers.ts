@@ -86,7 +86,7 @@ function isRequest(input: unknown): input is Request {
   );
 }
 
-function isDpopNonceChallenge(response: Response): boolean {
+export function isDpopNonceChallenge(response: Response): boolean {
   return (
     response.status === 401 &&
     Boolean(response.headers.get("dpop-nonce")) &&

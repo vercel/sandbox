@@ -27,6 +27,21 @@ sandbox --help # View all commands
 
 Learn more about the CLI in the [documentation](https://vercel.com/docs/vercel-sandbox/cli-reference).
 
+To give a sandbox access to private services, such as your npm registry, see
+[Sandbox Credentials](https://vercel.com/docs/sandbox/concepts/credentials).
+
+### Piping command output
+
+`sandbox exec` echoes the command to stderr. Use `--quiet` before `--` to
+skip the echo without hiding the command's own stderr or changing its exit code.
+For `sandbox run`, `--quiet` also hides the creation summary, including the
+sandbox name on stdout. `--silent` on `run` hides only the creation summary.
+
+```bash
+sandbox exec --quiet my-sandbox -- cat results.json | jq .
+sandbox run --quiet --rm -- node --version
+```
+
 ### Agents
 
 ```bash

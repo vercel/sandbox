@@ -1,5 +1,33 @@
 # sandbox-image-al-node
 
+## 1.0.7
+
+### Patch Changes
+
+- Refresh the Ubuntu snapshot to 20261215T060000Z and dated Arch Linux and Amazon Linux bases. Update pnpm, uv, pip, GitHub CLI, Claude Code, Codex, pi, fx, and Vercel CLI for security fixes and maintenance improvements. Retain the existing Python source pins after the newer releases failed an archive CLI security regression check. ([#556](https://github.com/vercel/sandbox/pull/556))
+
+- Refresh the Ubuntu snapshot to 20261216T060000Z for security fixes, update uv, Claude Code, and Codex, and refresh the dated Amazon Linux image digest. Keep the existing Python source pins because both newer maintenance releases failed the archive CLI security check. ([#577](https://github.com/vercel/sandbox/pull/577))
+
+## 1.0.6
+
+### Patch Changes
+
+- Update Node.js images to the December 2026 security releases. ([#557](https://github.com/vercel/sandbox/pull/557))
+
+## 1.0.5
+
+### Patch Changes
+
+- Refresh Ubuntu's base image and package snapshot with Git, jq, Expat, ([#507](https://github.com/vercel/sandbox/pull/507))
+  Kerberos, SQLite, rsync, and zip security fixes. Update Node.js 24 and 26,
+  Arch and Amazon Linux base images, packaging, GitHub CLI, Claude Code,
+  Codex, Pi, and fx within their existing release lines.
+
+- Refresh the Ubuntu base digest and package snapshot with OpenSSL and ([#528](https://github.com/vercel/sandbox/pull/528))
+  util-linux security fixes. Update the Amazon Linux 2023 base, uv, GitHub CLI,
+  Claude Code, Codex, and Pi within their existing major lines, including uv
+  ZIP validation hardening and Pi dependency security fixes.
+
 ## 1.0.4
 
 ### Patch Changes

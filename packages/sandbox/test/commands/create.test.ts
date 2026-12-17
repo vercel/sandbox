@@ -4,7 +4,10 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const { mockCreate } = vi.hoisted(() => ({ mockCreate: vi.fn() }));
+const { mockCreate, mockInferGithubRepository } = vi.hoisted(() => ({
+  mockCreate: vi.fn(),
+  mockInferGithubRepository: vi.fn(),
+}));
 
 vi.mock("../../src/client", () => ({
   sandboxClient: {
@@ -25,6 +28,10 @@ vi.mock("../../src/commands/login", () => ({
   login: { handler: vi.fn() },
 }));
 
+vi.mock("../../src/util/github-repository", () => ({
+  inferGithubRepository: mockInferGithubRepository,
+}));
+
 describe("create command", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -33,6 +40,7 @@ describe("create command", () => {
       interactivePort: 8443,
       routes: [],
     });
+    mockInferGithubRepository.mockResolvedValue({ repository: "acme/local" });
     process.env.VERCEL_AUTH_TOKEN = "tok";
   });
 
@@ -83,8 +91,8 @@ describe("create command", () => {
       "../../src/args/credentials.ts"
     );
 
-    await expect(credentialProviderListType.from("npm,github")).rejects.toThrow(
-      "Unsupported credentials: github. Supported: npm, ai-gateway.",
+    await expect(credentialProviderListType.from("npm,gitlab")).rejects.toThrow(
+      "Unsupported credentials: gitlab. Supported: npm, ai-gateway, github.",
     );
   });
 
@@ -114,6 +122,130 @@ describe("create command", () => {
         "--silent",
       ]),
     ).rejects.toThrow("--architecture cannot be used with --snapshot.");
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  test("--credentials=github requests the default access to the local repository", async () => {
+    const { create } = await import("../../src/commands/create.ts");
+    await cmd.run(create, [
+      "--credentials=github",
+      "--scope=team",
+      "--project=proj",
+      "--silent",
+    ]);
+
+    expect(mockCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        credentials: {
+          github: [
+            {
+              repositories: ["acme/local"],
+              actions: [
+                "github:issues:read",
+                "github:issues:comment",
+                "github:pull-request:create",
+                "git:write",
+              ],
+            },
+          ],
+        },
+        source: { type: "git", url: "https://github.com/acme/local.git" },
+      }),
+    );
+  });
+
+  test("requests GitHub credentials and clones the repository", async () => {
+    const { create } = await import("../../src/commands/create.ts");
+    await cmd.run(create, [
+      "--credentials=npm,ai-gateway,github",
+      "--credentials-github-repository=acme/web",
+      "--credentials-github-actions=git:write,pull-request:create",
+      "--credentials-github-act-as=octocat",
+      "--scope=team",
+      "--project=proj",
+      "--silent",
+    ]);
+
+    expect(mockCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        credentials: {
+          npm: true,
+          aiGateway: true,
+          github: [
+            {
+              repositories: ["acme/web"],
+              actions: ["git:write", "github:pull-request:create"],
+              actAs: "@octocat",
+            },
+          ],
+        },
+        source: { type: "git", url: "https://github.com/acme/web.git" },
+      }),
+    );
+  });
+
+  test("sends the credentials from --credentials-file", async () => {
+    const credentials = {
+      github: [
+        { repositories: ["acme/web", "acme/api"], actions: ["git:read"] },
+      ],
+    };
+    const path = join(
+      mkdtempSync(join(tmpdir(), "credentials-")),
+      "credentials.json",
+    );
+    writeFileSync(path, JSON.stringify(credentials));
+
+    const { create } = await import("../../src/commands/create.ts");
+    await cmd.run(create, [
+      `--credentials-file=${path}`,
+      "--scope=team",
+      "--project=proj",
+      "--silent",
+    ]);
+
+    expect(mockCreate.mock.calls[0][0].credentials).toEqual(credentials);
+    expect(mockCreate.mock.calls[0][0]).not.toHaveProperty("source");
+  });
+
+  test("rejects an invalid repository without repeating it", async () => {
+    const { create } = await import("../../src/commands/create.ts");
+
+    const error = await cmd
+      .run(create, [
+        "--credentials=github",
+        "--credentials-github-repository=https://ghp_secret@github.com/acme/web",
+        "--scope=team",
+        "--project=proj",
+        "--silent",
+      ])
+      .then(
+        () => undefined,
+        (reason: unknown) => reason,
+      );
+
+    expect(String((error as Error).message)).toContain(
+      "Invalid --credentials-github-repository value.",
+    );
+    expect(String((error as Error).message)).not.toContain("ghp_secret");
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  test("rejects a snapshot together with a repository to clone", async () => {
+    const { create } = await import("../../src/commands/create.ts");
+
+    await expect(
+      cmd.run(create, [
+        "--snapshot=snap_123",
+        "--credentials=github",
+        "--credentials-github-repository=acme/web",
+        "--scope=team",
+        "--project=proj",
+        "--silent",
+      ]),
+    ).rejects.toThrow(
+      "Cannot combine --snapshot with --credentials-github-repository.",
+    );
     expect(mockCreate).not.toHaveBeenCalled();
   });
 
