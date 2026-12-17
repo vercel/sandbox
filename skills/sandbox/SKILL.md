@@ -933,11 +933,14 @@ in a region where the snapshot is not available fails with a
 const sandbox = await Sandbox.create();
 await sandbox.runCommand("npm", ["install"]);
 
-// Create snapshot (stops the sandbox)
+// Create snapshot while keeping the sandbox running
 const snapshot = await sandbox.snapshot({
+  stop: false,
   expiration: ms("14d"), // Default: 30 days, use 0 for no expiration
 });
 console.log("Snapshot ID:", snapshot.snapshotId);
+
+// Omit `stop` (or pass `stop: true`) to stop the sandbox when snapshotting
 ```
 
 ### Default Snapshot Expiration and Retention
@@ -1346,7 +1349,8 @@ sandbox remove <name> --delete-orphan-snapshots  # Also delete snapshots no othe
 sandbox sessions list <name>
 
 # Snapshots
-sandbox snapshot <name>
+sandbox snapshot <name>                      # Snapshot while keeping the sandbox running
+sandbox snapshot --stop <name>               # Snapshot and stop the sandbox
 sandbox snapshots list --name <name>
 sandbox snapshots get <snapshot-id>
 sandbox snapshots remove <snapshot-id>

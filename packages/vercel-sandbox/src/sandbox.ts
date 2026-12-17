@@ -1229,6 +1229,7 @@ export class Sandbox implements ExecutionContext {
     if (!this.session) {
       await this.resume(signal);
     }
+    const sessionId = this.session?.sessionId;
     try {
       return await fn();
     } catch (err) {
@@ -1238,6 +1239,9 @@ export class Sandbox implements ExecutionContext {
         isSandboxSnapshottingError(err)
       ) {
         await this.resume(signal);
+        if (sessionId !== undefined && this.session?.sessionId === sessionId) {
+          throw err;
+        }
         return fn();
       }
       throw err;
@@ -1823,18 +1827,23 @@ export class Sandbox implements ExecutionContext {
   }
 
   /**
-   * Create a snapshot from this currently running sandbox. New sandboxes can
-   * then be created from this snapshot using {@link Sandbox.createFromSnapshot}.
+   * Create a snapshot of this sandbox's filesystem. New sandboxes can then be
+   * created from this snapshot using {@link Sandbox.create}.
    *
-   * Note: this sandbox will be stopped as part of the snapshot creation process.
+   * By default (`stop: true`), the sandbox session is stopped as part of the
+   * snapshot creation process. Pass `stop: false` to keep the sandbox running
+   * while its filesystem is captured; writes pause briefly while the disk is
+   * copied, and later writes are not included in the snapshot.
    *
    * @param opts - Optional parameters.
    * @param opts.expiration - Optional expiration time in milliseconds. Use 0 for no expiration at all.
+   * @param opts.stop - Whether to stop the sandbox once the snapshot is created. Defaults to `true`. Pass `false` to leave the sandbox running.
    * @param opts.signal - An AbortSignal to cancel the operation.
    * @returns A promise that resolves to the Snapshot instance
    */
   async snapshot(opts?: {
     expiration?: number;
+    stop?: boolean;
     signal?: AbortSignal;
   }): Promise<Snapshot> {
     "use step";

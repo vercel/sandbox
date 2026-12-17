@@ -1123,13 +1123,17 @@ export class APIClient extends BaseClient {
   async createSnapshot(params: {
     sessionId: string;
     expiration?: number;
+    stop?: boolean;
     signal?: AbortSignal;
   }): Promise<Parsed<z.infer<typeof CreateSnapshotResponse>>> {
     const url = `/v2/sandboxes/sessions/${params.sessionId}/snapshot`;
     const body =
-      params.expiration === undefined
+      params.expiration === undefined && params.stop === undefined
         ? undefined
-        : JSON.stringify({ expiration: params.expiration });
+        : JSON.stringify({
+            expiration: params.expiration,
+            stop: params.stop,
+          });
     return parseOrThrow(
       CreateSnapshotResponse,
       await this.request(url, {

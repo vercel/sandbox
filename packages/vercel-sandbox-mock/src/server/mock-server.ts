@@ -784,7 +784,11 @@ export class MockServer {
     session: SessionRecord,
     init?: RequestInit,
   ): Promise<Response> {
-    const body = readJson<{ expiration?: number }>(init);
+    if (session.status !== "running") {
+      return apiError(410, "sandbox_stopped", "Sandbox is stopped");
+    }
+    const body = readJson<{ expiration?: number; stop?: boolean }>(init);
+    const shouldStop = body.stop ?? true;
     const files = await captureFileSystem(session.executor.fs);
     const record = this.#sandboxes.get(session.sandboxName)!;
     const snapshot: SnapshotRecord = {
@@ -806,9 +810,12 @@ export class MockServer {
       files,
     };
     this.#snapshots.set(snapshot.id, snapshot);
-    session.snapshottedAt = Date.now();
-    record.currentSnapshotId = snapshot.id;
-    record.updatedAt = Date.now();
+    if (shouldStop) {
+      session.snapshottedAt = Date.now();
+      record.currentSnapshotId = snapshot.id;
+      record.updatedAt = Date.now();
+      await this.#stopSession(session);
+    }
     return json({
       snapshot: snapshotPayload(snapshot),
       session: sessionPayload(session),
