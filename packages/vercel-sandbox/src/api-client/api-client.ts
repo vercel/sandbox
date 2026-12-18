@@ -52,6 +52,7 @@ import { StringDecoder } from "node:string_decoder";
 
 const STDIN_MAX_RETRIES = 5;
 const STDIN_MAX_STALLED_TIMEOUTS = 2;
+const RESUME_TIMEOUT_MS = 300_000;
 
 export type SandboxFileWrite = { path: string; mode?: number } & FileContents;
 
@@ -1178,11 +1179,15 @@ export class APIClient extends BaseClient {
     if (params.resume !== undefined) {
       query.resume = String(params.resume);
     }
+    // Match undici's default headers timeout, but share it across retries.
+    const signal =
+      params.signal ??
+      (params.resume ? AbortSignal.timeout(RESUME_TIMEOUT_MS) : undefined);
     return parseOrThrow(
       SandboxAndSessionResponse,
       await this.request(`/v2/sandboxes/${encodeURIComponent(params.name)}`, {
         query,
-        signal: params.signal,
+        signal,
       }),
     );
   }
