@@ -1,5 +1,14 @@
 # sandbox
 
+## 5.4.1
+
+### Patch Changes
+
+- Update `@vercel/oidc` to 6.0.3 so the Sandbox SDK and CLI can refresh local project tokens with a DPoP login. ([#578](https://github.com/vercel/sandbox/pull/578))
+
+- Updated dependencies [[`de9d24c95552887fae7ddea360801d85c6490f29`](https://github.com/vercel/sandbox/commit/de9d24c95552887fae7ddea360801d85c6490f29), [`03b86f281d2c568f0db78a81b1554445fe3b3593`](https://github.com/vercel/sandbox/commit/03b86f281d2c568f0db78a81b1554445fe3b3593)]:
+  - @vercel/sandbox@5.4.1
+
 ## 5.4.0
 
 ### Minor Changes

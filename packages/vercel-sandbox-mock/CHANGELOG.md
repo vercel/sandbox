@@ -1,5 +1,12 @@
 # @vercel/sandbox-mock
 
+## 5.4.1
+
+### Patch Changes
+
+- Updated dependencies [[`de9d24c95552887fae7ddea360801d85c6490f29`](https://github.com/vercel/sandbox/commit/de9d24c95552887fae7ddea360801d85c6490f29), [`03b86f281d2c568f0db78a81b1554445fe3b3593`](https://github.com/vercel/sandbox/commit/03b86f281d2c568f0db78a81b1554445fe3b3593)]:
+  - @vercel/sandbox@5.4.1
+
 ## 5.4.0
 
 ### Minor Changes
