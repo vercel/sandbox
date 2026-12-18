@@ -26,7 +26,7 @@ import { credentialsArgs } from "../args/credentials";
 import { buildCredentials } from "../util/credentials";
 import { fail } from "../util/fail";
 import { defaultShell } from "../interactive-shell/default-shell";
-import { agentNames, agents } from "./agents";
+import { agentNames, agents, fxChannels, updateFx } from "./agents";
 
 export const args = {
   name: cmd.option({
@@ -92,6 +92,15 @@ export const create = cmd.command({
   ...commandMetadata.create,
   args: {
     ...args,
+    channel: cmd.option({
+      long: "channel",
+      description:
+        "Choose the fx release channel: stable (default), latest (same as stable), or dev.",
+      type: cmd.optional({
+        ...cmd.oneOf(fxChannels),
+        displayName: "CHANNEL",
+      }),
+    }),
     agent: cmd.positional({
       displayName: "agent",
       description: `Open a coding agent in a new sandbox (${agentNames.join(", ")})`,
@@ -135,6 +144,7 @@ export const create = cmd.command({
   async handler(input) {
     const {
       agent,
+      channel,
       name,
       nonPersistent,
       ports,
@@ -163,6 +173,9 @@ export const create = cmd.command({
       __printConnectHint?: boolean;
     };
     const launcher = agent ? agents[agent] : undefined;
+    if (channel !== undefined && agent !== "fx") {
+      throw new Error("--channel requires sandbox create fx.");
+    }
     if (agent) {
       if (image !== undefined || snapshot !== undefined) {
         throw new Error(
@@ -283,6 +296,9 @@ export const create = cmd.command({
 
     if (agent || connect) {
       try {
+        if (agent === "fx" && (channel || networkPolicy !== "deny-all")) {
+          await updateFx(sandbox, channel, envVars, silent);
+        }
         if (launcher) {
           try {
             const check = await sandbox.runCommand({

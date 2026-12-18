@@ -48,7 +48,7 @@ async function createWith(args: string[]) {
 describe("create fx", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    sandbox.runCommand.mockResolvedValue({ exitCode: 0 });
+    sandbox.runCommand.mockReset().mockResolvedValue({ exitCode: 0 });
     mockCreate.mockResolvedValue(sandbox);
     mockExec.mockResolvedValue(undefined);
     mockIsatty.mockReturnValue(true);
@@ -73,11 +73,20 @@ describe("create fx", () => {
         __interactive: true,
       }),
     );
-    expect(sandbox.runCommand).toHaveBeenCalledExactlyOnceWith({
-      cmd: "fx",
-      args: ["--version"],
-      env: {},
-    });
+    expect(sandbox.runCommand.mock.calls).toEqual([
+      [
+        {
+          cmd: "fx",
+          args: ["upgrade", "--channel", "stable"],
+          env: {},
+          timeoutMs: 30_000,
+        },
+      ],
+      [{ cmd: "fx", args: ["--version"], env: {} }],
+    ]);
+    expect(sandbox.runCommand.mock.invocationCallOrder[1]).toBeLessThan(
+      mockExec.mock.invocationCallOrder[0],
+    );
     expect(mockExec).toHaveBeenCalledExactlyOnceWith({
       command: "fx",
       args: [],
@@ -102,6 +111,79 @@ describe("create fx", () => {
     });
     expect(sandbox.stop).not.toHaveBeenCalled();
     expect(sandbox.delete).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ["latest", "stable"],
+    ["stable", "stable"],
+    ["dev", "dev"],
+  ])("updates fx on %s before launch", async (channel, expected) => {
+    await createWith([
+      "fx",
+      "--channel",
+      channel,
+      "--env=FX_HOME=/vercel/test",
+    ]);
+    expect(sandbox.runCommand).toHaveBeenNthCalledWith(1, {
+      cmd: "fx",
+      args: ["upgrade", "--channel", expected],
+      env: { FX_HOME: "/vercel/test" },
+      timeoutMs: 30_000,
+    });
+    expect(mockExec).toHaveBeenCalledOnce();
+  });
+
+  test("rejects an unknown channel before creating a sandbox", async () => {
+    expect(await createWith(["fx", "--channel=beta"])).toMatchObject({
+      _tag: "error",
+    });
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  test.each([{ args: [] }, { args: ["codex"] }])(
+    "rejects --channel without fx: $args",
+    async ({ args }) => {
+      await expect(createWith([...args, "--channel=dev"])).rejects.toThrow(
+        "--channel requires sandbox create fx",
+      );
+      expect(mockCreate).not.toHaveBeenCalled();
+    },
+  );
+
+  test.each(["dev", "stable", "latest"])(
+    "does not open a different version when an explicit %s update fails",
+    async (channel) => {
+      sandbox.runCommand.mockResolvedValueOnce({ exitCode: 1 });
+      await expect(createWith(["fx", `--channel=${channel}`])).rejects.toThrow(
+        "Unable to update fx",
+      );
+      expect(mockExec).not.toHaveBeenCalled();
+    },
+  );
+
+  test("warns and opens the installed fx if the default update fails", async () => {
+    const output = vi
+      .spyOn(process.stderr, "write")
+      .mockImplementation(() => true);
+    sandbox.runCommand.mockResolvedValueOnce({ exitCode: 1 });
+    const { create } = await import("../../src/commands/create");
+    await cmd.runSafely(create, ["fx", "--scope=team", "--project=proj"]);
+    expect(output.mock.calls.flat().join("\n")).toContain(
+      "using the installed version",
+    );
+    expect(mockExec).toHaveBeenCalledOnce();
+  });
+
+  test.each([
+    "--network-policy=deny-all",
+    "--env=FX_AUTO_UPGRADE=0",
+    "--env=FX_AUTO_UPGRADE=false",
+  ])("skips the default update with %s", async (flag) => {
+    await createWith(["fx", flag]);
+    expect(sandbox.runCommand).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ args: ["--version"] }),
+    );
+    expect(mockExec).toHaveBeenCalledOnce();
   });
 
   test.each([0, 1])(

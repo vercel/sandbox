@@ -40,6 +40,7 @@ export const run = cmd.command({
     const createOptions = {
       ...rest,
       agent: undefined,
+      channel: undefined,
       nonPersistent: rest.nonPersistent || removeAfterUse,
       silent: rest.silent || rest.quiet,
       __printConnectHint: false,
