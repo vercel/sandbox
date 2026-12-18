@@ -1,5 +1,13 @@
 # @vercel/sandbox
 
+## 5.4.1
+
+### Patch Changes
+
+- Allow minor and patch updates to `@vercel/drives`. ([#579](https://github.com/vercel/sandbox/pull/579))
+
+- Update `@vercel/oidc` to 6.0.3 so the Sandbox SDK and CLI can refresh local project tokens with a DPoP login. ([#578](https://github.com/vercel/sandbox/pull/578))
+
 ## 5.4.0
 
 ### Minor Changes

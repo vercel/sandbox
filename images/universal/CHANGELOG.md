@@ -1,5 +1,13 @@
 # sandbox-image-universal
 
+## 0.2.4
+
+### Patch Changes
+
+- Refresh managed image pins: advance the Ubuntu package snapshot to 2026-12-18 ([#581](https://github.com/vercel/sandbox/pull/581))
+  06:00 UTC, update Python 3.14/3.15 maintenance releases and source checksums,
+  uv, GitHub CLI, Claude Code, Codex, Vercel CLI, and the dated Amazon Linux base.
+
 ## 0.2.3
 
 ### Patch Changes
