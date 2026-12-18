@@ -23,7 +23,7 @@ variable "UBUNTU_IMAGE" {
 }
 
 variable "UBUNTU_SNAPSHOT" {
-  default = "20261216T060000Z"
+  default = "20261218T060000Z"
 }
 
 variable "ARCH_IMAGE" {
@@ -31,7 +31,7 @@ variable "ARCH_IMAGE" {
 }
 
 variable "AMAZONLINUX_IMAGE" {
-  default = "amazonlinux:2023.12.20261209.0@sha256:af3c5c05d9552f4dd69d60082a80e6e90a4b0b74687505cb27c8ead9df1a5d6c"
+  default = "amazonlinux:2023.12.20261217.0@sha256:420626b3a88df1e5f87b9edb925aabe5ba35d1637b7ada340221f84895b61586"
 }
 
 variable "BUN_IMAGE" {
@@ -52,12 +52,12 @@ variable "PYTHON_VERSIONS" {
   type = map(object({ version = string, sha256 = string }))
   default = {
     "3.14" = {
-      version = "3.14.10"
-      sha256  = "de414a57119abef52784d8993e341d53aed635fc2b05c2607d9f98a2c5b72032"
+      version = "3.14.11"
+      sha256  = "700b6544c39dab58dcde2d9358e77a3408995aa1bf9fa6eb51105432fe4e6335"
     }
     "3.15" = {
-      version = "3.15.2"
-      sha256  = "8b5536d280142ecf6cdfe15d12a21ba1c65e300bbf7b28a8d0cdb849575797de"
+      version = "3.15.3"
+      sha256  = "56662f9aa410e0477977b21dcda5f81884e5e0083c915e7259d2f4ccde4fb1a8"
     }
   }
 }
@@ -71,7 +71,7 @@ variable "AL_PNPM_VERSION" {
 }
 
 variable "UV_VERSION" {
-  default = "0.13.16"
+  default = "0.14.0"
 }
 
 variable "PIP_VERSION" {
@@ -95,15 +95,15 @@ variable "AL_GIT_VERSION" {
 }
 
 variable "GH_VERSION" {
-  default = "2.107.0"
+  default = "2.108.0"
 }
 
 variable "CLAUDE_CODE_VERSION" {
-  default = "2.1.348"
+  default = "2.1.352"
 }
 
 variable "CODEX_VERSION" {
-  default = "0.178.0"
+  default = "0.179.0"
 }
 
 variable "OPENCODE_VERSION" {
@@ -119,7 +119,7 @@ variable "FX_VERSION" {
 }
 
 variable "VERCEL_CLI_VERSION" {
-  default = "69.2.0"
+  default = "69.5.0"
 }
 
 variable "YAY_BIN_COMMIT" {
