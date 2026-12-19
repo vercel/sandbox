@@ -1,4 +1,11 @@
-export const agentNames = ["opencode", "claude", "pi", "codex", "fx"] as const;
+export const agentNames = [
+  "opencode",
+  "claude",
+  "pi",
+  "codex",
+  "fx",
+  "throng",
+] as const;
 
 type Agent = {
   displayName: string;
@@ -40,6 +47,14 @@ export const agents: Record<(typeof agentNames)[number], Agent> = {
     args: ["--no-daemon"],
     env: {},
     reconnectArgs: ["resume", "--last", "--no-daemon"],
+    reconnectEnv: "explicit",
+  },
+  throng: {
+    displayName: "Throng",
+    command: "throng",
+    args: [],
+    env: {},
+    reconnectArgs: ["--resume"],
     reconnectEnv: "explicit",
   },
   fx: {

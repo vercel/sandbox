@@ -24,6 +24,7 @@ Runs as the default `ubuntu` user (uid 1000) with passwordless sudo.
 - Codex (`codex`)
 - pi (`pi`)
 - fx (`fx`)
+- [Throng](https://github.com/Mattbusel/throng) (`throng`)
 
 ### Utilities
 

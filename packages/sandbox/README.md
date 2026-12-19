@@ -50,11 +50,17 @@ sandbox create pi # Create a new sandbox and open Pi
 sandbox create claude # Create a new sandbox and open Claude Code
 sandbox create codex # Create a new sandbox and open Codex
 sandbox create fx # Create a new sandbox and open fx
+sandbox create throng # Open Throng in a new sandbox
 ```
 
 Agent shortcuts require an interactive terminal and use the universal image.
 Omit `--image` and `--snapshot`. Authenticate with the agent inside
 the sandbox, or pass credentials explicitly with `--env`.
+
+For Throng, configure a model inside the sandbox or pass a provider key
+explicitly with `--env`. Model requests can send repository context to the
+selected provider and incur charges. The reconnect command uses
+`throng --resume` to reopen the latest session in that directory.
 
 For fx, choose a sign-in option on first launch, or pass an exported AI Gateway
 API key:
