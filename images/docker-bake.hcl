@@ -23,11 +23,11 @@ variable "UBUNTU_IMAGE" {
 }
 
 variable "UBUNTU_SNAPSHOT" {
-  default = "20261218T060000Z"
+  default = "20261222T060000Z"
 }
 
 variable "ARCH_IMAGE" {
-  default = "archlinux:base-20261213.0.638843@sha256:41533ff3bb032b592d715e3b9cb77853bb2135778af096eb618cec6e80eac08c"
+  default = "archlinux:base-20261220.0.641360@sha256:ff915a70e9b20e35d4bd0b596df4d5955ad252c3df03b9fcc8f71890ea5ae334"
 }
 
 variable "AMAZONLINUX_IMAGE" {
@@ -91,7 +91,7 @@ variable "PACKAGING_VERSION" {
 }
 
 variable "AL_GIT_VERSION" {
-  default = "2.56.1"
+  default = "2.98.0"
 }
 
 variable "GH_VERSION" {
@@ -99,7 +99,7 @@ variable "GH_VERSION" {
 }
 
 variable "CLAUDE_CODE_VERSION" {
-  default = "2.1.352"
+  default = "2.1.355"
 }
 
 variable "CODEX_VERSION" {
@@ -111,19 +111,19 @@ variable "OPENCODE_VERSION" {
 }
 
 variable "PI_VERSION" {
-  default = "1.10.0"
+  default = "1.11.0"
 }
 
 variable "FX_VERSION" {
-  default = "0.0.20"
+  default = "0.0.21"
 }
 
 variable "VERCEL_CLI_VERSION" {
-  default = "69.5.0"
+  default = "69.7.0"
 }
 
 variable "YAY_BIN_COMMIT" {
-  default = "a2812a593d4017a657bbedf98761db78072b5e4c"
+  default = "2bd1c4211dc3d130721ebdd939e1f69ca921a045"
 }
 
 group "default" {
