@@ -7,7 +7,11 @@ import type {
 } from "./api-client/index.js";
 import { APIClient } from "./api-client/index.js";
 import { APIError } from "./api-client/api-error.js";
-import { type Credentials, getCredentials } from "./utils/get-credentials.js";
+import {
+  type Credentials,
+  type CustomEndpointCredentials,
+  getCredentials,
+} from "./utils/get-credentials.js";
 import { getPrivateParams, type WithPrivate } from "./utils/types.js";
 import type {
   SandboxFileWrite,
@@ -456,7 +460,7 @@ export interface SerializedSandbox {
  */
 export class Sandbox implements ExecutionContext {
   private _client: APIClient | null = null;
-  private readonly projectId: string;
+  private readonly projectId: string | undefined;
 
   /**
    * In-flight resume promise, used to deduplicate concurrent resume calls.
@@ -877,7 +881,9 @@ export class Sandbox implements ExecutionContext {
    */
   static async create(
     params?: WithPrivate<
-      CreateSandboxParams | (CreateSandboxParams & Credentials)
+      | CreateSandboxParams
+      | (CreateSandboxParams & Credentials)
+      | (CreateSandboxParams & CustomEndpointCredentials)
     > &
       WithFetchOptions,
   ): Promise<Sandbox & AsyncDisposable> {
@@ -954,7 +960,11 @@ export class Sandbox implements ExecutionContext {
    * });
    */
   static async fork(
-    params: WithPrivate<ForkSandboxParams | (ForkSandboxParams & Credentials)> &
+    params: WithPrivate<
+      | ForkSandboxParams
+      | (ForkSandboxParams & Credentials)
+      | (ForkSandboxParams & CustomEndpointCredentials)
+    > &
       WithFetchOptions,
   ): Promise<Sandbox & AsyncDisposable> {
     "use step";
@@ -1008,7 +1018,11 @@ export class Sandbox implements ExecutionContext {
    * @returns A promise resolving to the {@link Sandbox}.
    */
   static async get(
-    params: WithPrivate<GetSandboxParams | (GetSandboxParams & Credentials)> &
+    params: WithPrivate<
+      | GetSandboxParams
+      | (GetSandboxParams & Credentials)
+      | (GetSandboxParams & CustomEndpointCredentials)
+    > &
       WithFetchOptions,
   ): Promise<Sandbox> {
     "use step";
@@ -1079,7 +1093,9 @@ export class Sandbox implements ExecutionContext {
    */
   static async getOrCreate(
     params?: WithPrivate<
-      GetOrCreateSandboxParams | (GetOrCreateSandboxParams & Credentials)
+      | GetOrCreateSandboxParams
+      | (GetOrCreateSandboxParams & Credentials)
+      | (GetOrCreateSandboxParams & CustomEndpointCredentials)
     > &
       WithFetchOptions,
   ): Promise<Sandbox> {
@@ -1172,7 +1188,7 @@ export class Sandbox implements ExecutionContext {
       this.session = new Session({ client: client!, routes, session });
     }
     this.sandbox = sandbox;
-    this.projectId = projectId ?? "";
+    this.projectId = projectId;
     this.onResume = onResume;
     this.fs = new FileSystem(this);
   }
@@ -1418,10 +1434,7 @@ export class Sandbox implements ExecutionContext {
    *   { path: "/usr/local/bin/myscript", content: "#!/bin/bash\necho hello", mode: 0o755 }
    * ]);
    */
-  async writeFiles(
-    files: SandboxFileWrite[],
-    opts?: { signal?: AbortSignal },
-  ) {
+  async writeFiles(files: SandboxFileWrite[], opts?: { signal?: AbortSignal }) {
     "use step";
     return this.withResume(
       () => this.session!.writeFiles(files, opts),

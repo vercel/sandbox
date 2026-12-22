@@ -55,6 +55,7 @@ describe("custom baseUrl isolation (unmocked @vercel/oidc)", () => {
     delete process.env.VERCEL_TEAM_ID;
     delete process.env.VERCEL_PROJECT_ID;
     delete process.env.VERCEL_SANDBOX_API_URL;
+    delete process.env.VERCEL_SANDBOX_API_TOKEN;
     process.env.HOME = tmpDir;
     process.env.XDG_DATA_HOME = xdgData;
     process.chdir(tmpDir);
@@ -75,8 +76,45 @@ describe("custom baseUrl isolation (unmocked @vercel/oidc)", () => {
     await expect(
       getCredentials({ baseUrl: "http://127.0.0.1:4567" }),
     ).rejects.toThrowError(
-      /Cannot use stored Vercel CLI credentials or interactive login with custom baseUrl/,
+      /Cannot use ambient Vercel credentials, stored Vercel CLI logins, or interactive login with custom baseUrl/,
     );
     expect(process.env.VERCEL_OIDC_TOKEN).toBeUndefined();
+  });
+
+  it("never leaks process.env.VERCEL_OIDC_TOKEN or VERCEL_TOKEN to a custom baseUrl", async () => {
+    process.env.VERCEL_OIDC_TOKEN = makeJwt({
+      owner_id: "team_env_oidc",
+      project_id: "prj_env_oidc",
+      exp: Math.floor(Date.now() / 1000) + 3600,
+    });
+    process.env.VERCEL_TOKEN = "cloud-pat";
+    process.env.VERCEL_ORG_ID = "team_cloud";
+    process.env.VERCEL_PROJECT_ID = "prj_cloud";
+
+    await expect(
+      getCredentials({ baseUrl: "http://127.0.0.1:4567" }),
+    ).rejects.toThrowError(
+      /Cannot use ambient Vercel credentials, stored Vercel CLI logins, or interactive login with custom baseUrl/,
+    );
+  });
+
+  it("uses VERCEL_SANDBOX_API_TOKEN without leaking ambient OIDC or Vercel project metadata", async () => {
+    process.env.VERCEL_OIDC_TOKEN = makeJwt({
+      owner_id: "team_env_oidc",
+      project_id: "prj_env_oidc",
+      exp: Math.floor(Date.now() / 1000) + 3600,
+    });
+    process.env.VERCEL_TOKEN = "cloud-pat";
+    process.env.VERCEL_ORG_ID = "team_cloud";
+    process.env.VERCEL_PROJECT_ID = "prj_cloud";
+    process.env.VERCEL_SANDBOX_API_TOKEN = "local-daemon-bearer";
+
+    await expect(
+      getCredentials({ baseUrl: "http://127.0.0.1:4567" }),
+    ).resolves.toEqual({
+      token: "local-daemon-bearer",
+      teamId: undefined,
+      projectId: undefined,
+    });
   });
 });
