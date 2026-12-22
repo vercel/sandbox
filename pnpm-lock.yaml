@@ -334,8 +334,8 @@ importers:
         specifier: 1.2.7
         version: 1.2.7
       '@vercel/oidc':
-        specifier: ^6.0.3
-        version: 6.0.3
+        specifier: ^6.0.4
+        version: 6.0.4
       chalk:
         specifier: ^6.0.1
         version: 6.0.1
@@ -382,8 +382,8 @@ importers:
         specifier: ^1.2.5
         version: 1.2.5
       '@vercel/oidc':
-        specifier: 6.0.3
-        version: 6.0.3
+        specifier: 6.0.4
+        version: 6.0.4
       '@workflow/serde':
         specifier: 4.1.0-beta.2
         version: 4.1.0-beta.2
@@ -2979,8 +2979,8 @@ packages:
     resolution: {integrity: sha512-xO3ya5a7JiX5YxKbt36U1l5tEEvAEqTLjz6xwpugo17EBEU3lStln3BUG1+RYVIbGWgpS96nGLM+XGdAfcnDLw==}
     engines: {node: '>= 22'}
 
-  '@vercel/oidc@6.0.3':
-    resolution: {integrity: sha512-fZ1vuZwhE7QKQgMJyyS4gb/cE8nWrQx1GdANKe6IoflYa0LwzC6PvUW2F3tWQkWMgKoEQ31ouZP6ZugBhKVsaA==}
+  '@vercel/oidc@6.0.4':
+    resolution: {integrity: sha512-hB5/ECra9GkJ4hVlw4aAglLe5B6HTMBcRAJqGUmWD3SoEuSksrKwjajAmnWguNPxMMioMuXN2H6rFlahV4AcaQ==}
     engines: {node: '>= 22'}
 
   '@vercel/queue@0.1.4':
@@ -9027,7 +9027,7 @@ snapshots:
       '@vercel/cli-config': 0.5.1
       '@vercel/cli-exec': 2.0.0
 
-  '@vercel/oidc@6.0.3':
+  '@vercel/oidc@6.0.4':
     dependencies:
       '@vercel/cli-config': 0.6.1
       '@vercel/cli-exec': 2.0.2
