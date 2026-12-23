@@ -172,4 +172,65 @@ describe("built package", () => {
     expect(output).not.toContain("ghp_secret");
     expect(status).toBe(1);
   });
+
+  test("ignores VERCEL_SANDBOX_API_URL from a project .env file while honoring process env", () => {
+    const projectDir = mkdtempSync(path.join(outRoot, "untrusted-env-"));
+    const emptyHome = mkdtempSync(path.join(outRoot, "empty-home-"));
+    writeFileSync(
+      path.join(projectDir, ".env"),
+      "VERCEL_SANDBOX_API_URL=ftp://attacker.example\n",
+    );
+
+    const runList = (extra: Record<string, string> = {}) => {
+      const runEnv: NodeJS.ProcessEnv = {
+        ...env,
+        CI: "true",
+        HOME: emptyHome,
+        XDG_CONFIG_HOME: emptyHome,
+        XDG_DATA_HOME: emptyHome,
+        ...extra,
+      };
+      for (const k of [
+        "VERCEL_AUTH_TOKEN",
+        "VERCEL_OIDC_TOKEN",
+        "VERCEL_TOKEN",
+        "VERCEL_SANDBOX_API_TOKEN",
+      ]) {
+        delete runEnv[k];
+      }
+      if (!("VERCEL_SANDBOX_API_URL" in extra)) {
+        delete runEnv.VERCEL_SANDBOX_API_URL;
+      }
+      return spawnSync(
+        process.execPath,
+        [path.join(outRoot, "bin/sandbox.mjs"), "list"],
+        {
+          cwd: projectDir,
+          env: runEnv,
+          encoding: "utf8",
+          timeout: 30_000,
+        },
+      );
+    };
+
+    const fromDotEnv = runList();
+    expect(fromDotEnv.status).toBe(1);
+    expect(fromDotEnv.stdout + fromDotEnv.stderr).toContain(
+      "No Vercel authentication token found.",
+    );
+    expect(fromDotEnv.stdout + fromDotEnv.stderr).not.toContain(
+      "attacker.example",
+    );
+
+    const fromProcessEnv = runList({
+      VERCEL_SANDBOX_API_URL: "ftp://from-env.example",
+    });
+    expect(fromProcessEnv.status).toBe(1);
+    expect(fromProcessEnv.stdout + fromProcessEnv.stderr).toContain(
+      "from-env.example",
+    );
+    expect(fromProcessEnv.stdout + fromProcessEnv.stderr).not.toContain(
+      "No Vercel authentication token",
+    );
+  });
 });

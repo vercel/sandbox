@@ -9,3 +9,4 @@ export { pollForToken } from "./poll-for-token.js";
 export { inferScope } from "./project.js";
 export { NotOk } from "./error.js";
 export { getEnvironmentCredentials } from "./environment.js";
+export { isCustomBaseUrl, resolveBaseUrl } from "../api-client/base-client.js";

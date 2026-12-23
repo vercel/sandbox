@@ -5,6 +5,10 @@ import { tmpdir } from "node:os";
 import Path from "node:path";
 import { writeFile } from "node:fs/promises";
 import { z } from "zod";
+import {
+  isCustomBaseUrl,
+  resolveBaseUrl,
+} from "@vercel/sandbox/dist/auth/index.js";
 import { StyledError } from "../error";
 
 const debug = createDebugger("sandbox:errors");
@@ -89,7 +93,15 @@ function getErrorMessage(status: number): string {
     return "Sandbox API request failed: the request was invalid (400). Check the command arguments and try again.";
   }
   if (status === 401 || status === 403) {
-    return "Sandbox API request failed due to authentication. Check your token or run `sandbox login`.";
+    let customEndpoint = false;
+    try {
+      customEndpoint = isCustomBaseUrl(resolveBaseUrl());
+    } catch {
+      // Ignore malformed env var while formatting an existing error.
+    }
+    return customEndpoint
+      ? "Sandbox API request failed due to authentication. Pass --token or set VERCEL_SANDBOX_API_TOKEN."
+      : "Sandbox API request failed due to authentication. Check your token or run `sandbox login`.";
   }
   if (status === 404) {
     return "Sandbox API request failed: resource not found.";

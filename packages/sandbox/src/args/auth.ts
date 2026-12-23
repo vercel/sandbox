@@ -10,6 +10,8 @@ import {
 import {
   getAuth,
   getEnvironmentCredentials,
+  isCustomBaseUrl,
+  resolveBaseUrl,
 } from "@vercel/sandbox/dist/auth/index.js";
 import { hasAuthHeadersProvider } from "../auth-headers";
 
@@ -33,18 +35,24 @@ function markTokenAsFresh(): void {
 let environmentToken: string | undefined;
 
 export function isEnvironmentToken(token: string): boolean {
-  return token === environmentToken;
+  return Boolean(token) && token === environmentToken;
 }
 
 export const token = cmd.option({
   long: "token",
   description:
-    "A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a log in process.",
+    "An authentication token. For Vercel API origins, falls back to `VERCEL_AUTH_TOKEN`, `VERCEL_OIDC_TOKEN`, the stored CLI login, `VERCEL_TOKEN`, or interactive login. For custom `VERCEL_SANDBOX_API_URL` endpoints, only `--token` or `VERCEL_SANDBOX_API_TOKEN` is used.",
   type: {
     ...cmd.string,
     displayName: "pat_or_oidc",
     defaultValueIsSerializable: false,
     onMissing: async () => {
+      if (isCustomBaseUrl(resolveBaseUrl())) {
+        // Custom endpoints never read ambient Vercel credentials, stored CLI
+        // logins, DPoP auth headers, or trigger interactive login.
+        return process.env.VERCEL_SANDBOX_API_TOKEN?.trim() ?? "";
+      }
+
       if (process.env.VERCEL_AUTH_TOKEN) {
         return process.env.VERCEL_AUTH_TOKEN;
       }

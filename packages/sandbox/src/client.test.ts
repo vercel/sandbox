@@ -162,7 +162,7 @@ describe("scope attribution", () => {
 
 const scope = { token: "fake", teamId: "team_fake", projectId: "prj_fake" };
 
-describe("pinned Vercel API origin", () => {
+describe("custom VERCEL_SANDBOX_API_URL", () => {
   const fetchMock = vi.fn(
     async (..._args: Parameters<typeof globalThis.fetch>) =>
       new Response("{}", {
@@ -173,26 +173,100 @@ describe("pinned Vercel API origin", () => {
 
   beforeEach(() => {
     vi.stubGlobal("fetch", fetchMock);
-    vi.stubEnv("VERCEL_SANDBOX_API_URL", "https://attacker.example");
+    vi.stubEnv("VERCEL_SANDBOX_API_URL", "http://127.0.0.1:4567/");
   });
 
   afterEach(() => {
+    setAuthHeadersProvider(undefined);
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
     fetchMock.mockClear();
   });
 
-  it("ignores VERCEL_SANDBOX_API_URL so project .env cannot redirect CLI tokens", async () => {
-    await sandboxClient.list(scope).catch(() => undefined);
-    await snapshotClient.list(scope).catch(() => undefined);
+  it("routes sandboxClient and snapshotClient requests to VERCEL_SANDBOX_API_URL without auth or scope", async () => {
+    const dpopProvider = vi.fn(() => ({
+      authorization: "DPoP vca_token",
+      dpop: "proof",
+    }));
+    setAuthHeadersProvider(dpopProvider);
 
-    const apiUrls = fetchMock.mock.calls
-      .map(([url]) => String(url))
-      .filter((url) => url.includes("/v2/sandboxes"));
+    await sandboxClient
+      .list({ token: "", teamId: undefined, projectId: undefined })
+      .catch(() => undefined);
+    await snapshotClient
+      .list({ token: "", teamId: undefined, projectId: undefined })
+      .catch(() => undefined);
 
-    expect(apiUrls.length).toBeGreaterThanOrEqual(2);
-    for (const url of apiUrls) {
-      expect(url).toMatch(/^https:\/\/api\.vercel\.com\//);
+    expect(dpopProvider).not.toHaveBeenCalled();
+
+    const apiCalls = fetchMock.mock.calls.filter(([url]) =>
+      String(url).includes("/v2/sandboxes"),
+    );
+    expect(apiCalls.length).toBeGreaterThanOrEqual(2);
+
+    for (const [rawUrl, init] of apiCalls) {
+      const parsed = new URL(String(rawUrl));
+      expect(parsed.origin).toBe("http://127.0.0.1:4567");
+      expect(parsed.searchParams.has("teamId")).toBe(false);
+      expect(parsed.searchParams.has("project")).toBe(false);
+      expect(parsed.searchParams.has("projectId")).toBe(false);
+      const headers = new Headers(init?.headers);
+      expect(headers.get("authorization")).toBeNull();
+      expect(headers.get("dpop")).toBeNull();
     }
+  });
+
+  it("forwards explicit custom token without sending it to vercel.com telemetry lookups", async () => {
+    await sandboxClient
+      .list({
+        token: "custom-secret-token",
+        teamId: "my-team-slug",
+        projectId: "my-project-slug",
+      })
+      .catch(() => undefined);
+
+    const vercelCalls = fetchMock.mock.calls.filter(([url]) =>
+      String(url).includes("vercel.com"),
+    );
+    expect(vercelCalls).toHaveLength(0);
+
+    const customCall = fetchMock.mock.calls.find(([url]) =>
+      String(url).startsWith("http://127.0.0.1:4567/"),
+    );
+    expect(customCall).toBeDefined();
+    const headers = new Headers(customCall?.[1]?.headers);
+    expect(headers.get("authorization")).toBe("Bearer custom-secret-token");
+  });
+
+  it("rejects driveClient on custom VERCEL_SANDBOX_API_URL without calling api.vercel.com", async () => {
+    await expect(
+      driveClient.list({
+        token: "custom-secret-token",
+        teamId: undefined,
+        projectId: undefined,
+      }),
+    ).rejects.toThrow("does not support custom VERCEL_SANDBOX_API_URL");
+
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("keeps default Vercel API origin and DPoP auth when VERCEL_SANDBOX_API_URL normalizes to api.vercel.com", async () => {
+    vi.stubEnv("VERCEL_SANDBOX_API_URL", "https://api.vercel.com/");
+    setAuthHeadersProvider((method, url) => ({
+      authorization: "DPoP vca_token",
+      dpop: `proof ${method} ${new URL(url).pathname}`,
+    }));
+
+    await sandboxClient
+      .list({ token: "", teamId: "team_fake", projectId: "prj_fake" })
+      .catch(() => undefined);
+
+    const apiCall = fetchMock.mock.calls.find(([url]) =>
+      String(url).startsWith("https://api.vercel.com/v2/sandboxes"),
+    );
+    expect(apiCall).toBeDefined();
+    const headers = new Headers(apiCall?.[1]?.headers);
+    expect(headers.get("authorization")).toBe("DPoP vca_token");
+    expect(headers.get("dpop")).toMatch(/^proof GET \/v2\/sandboxes/);
   });
 });

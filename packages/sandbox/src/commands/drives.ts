@@ -284,8 +284,8 @@ async function getDriveByName({
   name,
 }: {
   token: string;
-  teamId: string;
-  projectId: string;
+  teamId?: string;
+  projectId?: string;
   name: string;
 }): Promise<Drive> {
   const { drives } = await driveClient.list({

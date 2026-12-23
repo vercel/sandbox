@@ -91,11 +91,14 @@ export async function startInteractiveShell(options: {
     // cross region connections because the sevrer
     // will have been instructed to start, but may not
     // be fully ready to accept connections yet.
-    const { hostname } = new URL(url);
+    const parsedUrl = new URL(url);
+    const healthProtocol = parsedUrl.protocol === "ws:" ? "http:" : "https:";
     await retry(
       async (_, attempt) => {
         debug("Validating server health... (attempt %d)", attempt);
-        const response = await fetch(`https://${hostname}/health`);
+        const response = await fetch(
+          `${healthProtocol}//${parsedUrl.host}/health`,
+        );
         if (!response.ok) {
           throw new Error(`Server health check failed: ${response.statusText}`);
         }

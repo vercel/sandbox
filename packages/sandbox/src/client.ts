@@ -5,6 +5,10 @@ import {
   Drive,
   withAuthHeaders,
 } from "@vercel/sandbox";
+import {
+  isCustomBaseUrl,
+  resolveBaseUrl,
+} from "@vercel/sandbox/dist/auth/index.js";
 import { version } from "./pkg";
 import { authHeadersFor } from "./auth-headers";
 import { withFreshAuthRetry } from "./util/fresh-auth-retry";
@@ -12,117 +16,121 @@ import { formatApiError } from "./util/format-error";
 import { telemetry } from "./telemetry";
 import { detectAgentName } from "./telemetry/agent";
 
-const VERCEL_API_BASE_URL = "https://api.vercel.com";
+type WithOptionalScope<P> = P extends { token: string }
+  ? Omit<P, "teamId" | "projectId"> & { teamId?: string; projectId?: string }
+  : P;
+
+type ClientFn<F extends (...args: never[]) => unknown> = (
+  params: WithOptionalScope<Parameters<F>[0]>,
+) => ReturnType<F>;
 
 /**
- * A {@link Sandbox} wrapper that adds user-agent headers, pins the Vercel API
- * origin so project `.env` files cannot redirect stored CLI credentials, and
- * normalizes errors.
+ * A {@link Sandbox} wrapper that adds user-agent headers, resolves
+ * `VERCEL_SANDBOX_API_URL` with strict credential isolation for custom
+ * endpoints, and normalizes errors.
  */
-export const sandboxClient: Pick<
-  typeof Sandbox,
-  "get" | "list" | "create" | "fork"
-> = {
+export const sandboxClient: {
+  get: ClientFn<typeof Sandbox.get>;
+  create: (
+    params?: WithOptionalScope<
+      NonNullable<Parameters<typeof Sandbox.create>[0]>
+    >,
+  ) => ReturnType<typeof Sandbox.create>;
+  fork: ClientFn<typeof Sandbox.fork>;
+  list: typeof Sandbox.list;
+} = {
   get: (params) =>
     withErrorHandling(async () => {
-      updateScope(params);
-      const sandbox = await Sandbox.get({
-        ...requestOptions(params),
-        resume: false,
-        ...params,
-        baseUrl: VERCEL_API_BASE_URL,
-      });
+      const sandbox = await Sandbox.get(
+        prepareRequest({ resume: false, ...params }),
+      );
       trackSession(sandbox, "attached");
       return sandbox;
     }),
   create: (params) =>
     withErrorHandling(async () => {
-      updateScope(params);
-      const sandbox = await Sandbox.create({
-        ...requestOptions(params),
-        ...params,
-        baseUrl: VERCEL_API_BASE_URL,
-      });
+      const sandbox = await Sandbox.create(prepareRequest(params));
       trackSession(sandbox, "created");
       return sandbox;
     }),
   fork: (params) =>
     withErrorHandling(async () => {
-      updateScope(params);
-      const sandbox = await Sandbox.fork({
-        ...requestOptions(params),
-        ...params,
-        baseUrl: VERCEL_API_BASE_URL,
-      });
+      const sandbox = await Sandbox.fork(prepareRequest(params));
       trackSession(sandbox, "created");
       return sandbox;
     }),
   list: (params) =>
-    withErrorHandling(() => {
-      updateScope(params);
-      return Sandbox.list({
-        ...requestOptions(params),
-        ...params,
-        baseUrl: VERCEL_API_BASE_URL,
-      } as typeof params);
-    }),
+    withErrorHandling(() => Sandbox.list(prepareRequest(params))),
 };
 
-export const snapshotClient: Pick<typeof Snapshot, "get" | "list" | "tree"> = {
+export const snapshotClient: {
+  get: ClientFn<typeof Snapshot.get>;
+  list: typeof Snapshot.list;
+  tree: typeof Snapshot.tree;
+} = {
   list: (params) =>
-    withErrorHandling(() => {
-      updateScope(params);
-      return Snapshot.list({
-        ...requestOptions(params),
-        ...params,
-        baseUrl: VERCEL_API_BASE_URL,
-      });
-    }),
+    withErrorHandling(() => Snapshot.list(prepareRequest(params))),
   get: (params) =>
-    withErrorHandling(() => {
-      updateScope(params);
-      return Snapshot.get({
-        ...authOptions(params),
-        ...params,
-        baseUrl: VERCEL_API_BASE_URL,
-      });
-    }),
+    withErrorHandling(() => Snapshot.get(prepareRequest(params, false))),
   tree: (params) =>
-    withErrorHandling(() => {
-      updateScope(params);
-      return Snapshot.tree({
-        ...requestOptions(params),
-        ...params,
-        baseUrl: VERCEL_API_BASE_URL,
-      });
-    }),
+    withErrorHandling(() => Snapshot.tree(prepareRequest(params))),
 };
 
-export const driveClient: Pick<typeof Drive, "get" | "getOrCreate" | "list"> & {
+export const driveClient: {
+  get: ClientFn<typeof Drive.get>;
+  getOrCreate: ClientFn<typeof Drive.getOrCreate>;
+  list: typeof Drive.list;
   fork(drive: Drive, params: Parameters<Drive["fork"]>[0]): Promise<Drive>;
   delete(drive: Drive): Promise<void>;
 } = {
   get: (params) =>
-    withErrorHandling(() => {
-      updateScope(params);
-      return Drive.get({ ...driveRequestOptions(params), ...params });
-    }),
+    withErrorHandling(() => Drive.get(prepareDriveRequest(params))),
   getOrCreate: (params) =>
-    withErrorHandling(() => {
-      updateScope(params);
-      return Drive.getOrCreate({ ...driveRequestOptions(params), ...params });
-    }),
+    withErrorHandling(() => Drive.getOrCreate(prepareDriveRequest(params))),
   list: (params) =>
-    withErrorHandling(() => {
-      updateScope(params);
-      return Drive.list({
-        ...driveRequestOptions(params),
-        ...params,
-      } as typeof params);
-    }),
+    withErrorHandling(() => Drive.list(prepareDriveRequest(params))),
   delete: (drive) => withErrorHandling(() => drive.delete()),
   fork: (drive, params) => withErrorHandling(() => drive.fork(params)),
 };
+
+/**
+ * Resolves `baseUrl` and auth headers for SDK calls. `args/scope.ts` guarantees
+ * `teamId`/`projectId` are present for Vercel API origins and only omits them
+ * on custom endpoints, which is why the boundary narrows `WithOptionalScope<T>`
+ * back to `T` once `baseUrl` is resolved.
+ */
+function prepareRequest<T>(
+  params: WithOptionalScope<T> | undefined,
+  withUserAgent = true,
+): T {
+  const baseUrl = resolveBaseUrl(scopeField(params, "baseUrl"));
+  updateScope(params, baseUrl);
+  const getAuthHeaders = authHeadersFor(scopeField(params, "token"), baseUrl);
+  return {
+    ...(withUserAgent ? { fetch: fetchWithUserAgent } : {}),
+    ...(getAuthHeaders ? { getAuthHeaders } : {}),
+    ...params,
+    baseUrl,
+  } as T;
+}
+
+/** `Drive` has no `getAuthHeaders` option, so the provider wraps its `fetch`. */
+function prepareDriveRequest<T>(params: WithOptionalScope<T> | undefined): T {
+  const baseUrl = resolveBaseUrl();
+  if (isCustomBaseUrl(baseUrl)) {
+    throw new Error(
+      "`sandbox drives` does not support custom VERCEL_SANDBOX_API_URL endpoints.",
+    );
+  }
+  updateScope(params, baseUrl);
+  const getAuthHeaders = authHeadersFor(scopeField(params, "token"), baseUrl);
+  return {
+    fetch: getAuthHeaders
+      ? withAuthHeaders(fetchWithUserAgent, getAuthHeaders)
+      : fetchWithUserAgent,
+    ...params,
+  } as T;
+}
 
 function scopeField(params: unknown, field: string): string | undefined {
   if (params && typeof params === "object" && field in params) {
@@ -132,32 +140,16 @@ function scopeField(params: unknown, field: string): string | undefined {
   return undefined;
 }
 
-function updateScope(params: unknown): void {
+function updateScope(params: unknown, baseUrl: string): void {
   telemetry.updateTeamId(scopeField(params, "teamId"));
   telemetry.updateProjectId(scopeField(params, "projectId"));
+  // Never send custom endpoint tokens to vercel.com/api for identity lookups.
+  if (isCustomBaseUrl(baseUrl)) {
+    return;
+  }
   const token = scopeField(params, "token");
   telemetry.resolveScopeIds(token);
   telemetry.resolveUserId(token);
-}
-
-/** Authenticate with `createApp`'s `getAuthHeaders` when there's no token. */
-function authOptions(params: unknown) {
-  const getAuthHeaders = authHeadersFor(scopeField(params, "token"));
-  return getAuthHeaders ? { getAuthHeaders } : {};
-}
-
-function requestOptions(params: unknown) {
-  return { fetch: fetchWithUserAgent, ...authOptions(params) };
-}
-
-/** `Drive` has no `getAuthHeaders` option, so the provider wraps its `fetch`. */
-function driveRequestOptions(params: unknown) {
-  const getAuthHeaders = authHeadersFor(scopeField(params, "token"));
-  return {
-    fetch: getAuthHeaders
-      ? withAuthHeaders(fetchWithUserAgent, getAuthHeaders)
-      : fetchWithUserAgent,
-  };
 }
 
 function trackSession(sandbox: Sandbox, origin: "created" | "attached"): void {
