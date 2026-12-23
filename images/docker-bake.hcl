@@ -114,6 +114,10 @@ variable "PI_VERSION" {
   default = "1.11.0"
 }
 
+variable "THRONG_VERSION" {
+  default = "0.5.20"
+}
+
 variable "FX_VERSION" {
   default = "0.0.21"
 }
@@ -232,6 +236,7 @@ target "universal" {
     NODE_VERSION        = NODE_VERSIONS["24"]
     OPENCODE_VERSION    = OPENCODE_VERSION
     PI_VERSION          = PI_VERSION
+    THRONG_VERSION      = THRONG_VERSION
     PNPM_VERSION        = PNPM_VERSION
     PYTHON_VERSION      = "3.14"
     UBUNTU_SNAPSHOT     = UBUNTU_SNAPSHOT

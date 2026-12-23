@@ -122,6 +122,23 @@ RUN mkdir -p ~/.local/bin && \
     tar -xzf "${fx_archive}" -C ~/.local/bin fx && \
     rm "${fx_archive}" "${fx_archive}.sha256"
 
+# Throng publishes a musl archive per Linux architecture. Extract only the
+# interactive CLI and its license, leaving the economy binary out of the image.
+ARG THRONG_VERSION
+RUN case "${TARGETARCH}" in \
+      amd64) arch=x86_64; digest=49760e03c7af2337dc33501c04de1205dd113e1378194d31b13203f9c2d3ca09 ;; \
+      arm64) arch=aarch64; digest=d483eb4f53768d85ae6cd11255a2cbda1b4a4958dc7b8d446aedc598d1fc2524 ;; \
+      *) exit 1 ;; \
+    esac && \
+    name="throng-${arch}-unknown-linux-musl" && \
+    tmp=$(mktemp -d) && \
+    curl -fsSL "https://github.com/Mattbusel/throng/releases/download/v${THRONG_VERSION}/${name}.tar.gz" -o "$tmp/cli.tar.gz" && \
+    echo "$digest  $tmp/cli.tar.gz" | sha256sum -c - && \
+    tar -xzf "$tmp/cli.tar.gz" -C "$tmp" "$name/throng" "$name/LICENSE" && \
+    install -Dm755 "$tmp/$name/throng" ~/.local/bin/throng && \
+    install -Dm644 "$tmp/$name/LICENSE" ~/.local/share/licenses/throng/LICENSE && \
+    rm -rf "$tmp"
+
 RUN node --version && \
     bun --version && \
     python --version | grep -F "Python ${PYTHON_VERSION}." && \
@@ -135,4 +152,5 @@ RUN node --version && \
     codex --version && \
     pi --version && \
     fx --version && \
+    throng --version && \
     vercel --version
