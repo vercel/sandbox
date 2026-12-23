@@ -331,11 +331,11 @@ importers:
         specifier: 0.2.4
         version: 0.2.4
       '@vercel/detect-agent':
-        specifier: 1.2.7
-        version: 1.2.7
+        specifier: 2.0.2
+        version: 2.0.2
       '@vercel/oidc':
-        specifier: ^6.0.3
-        version: 6.0.3
+        specifier: ^6.0.7
+        version: 6.0.7
       chalk:
         specifier: ^6.0.1
         version: 6.0.1
@@ -376,14 +376,14 @@ importers:
   packages/vercel-sandbox:
     dependencies:
       '@vercel/detect-agent':
-        specifier: 1.2.7
-        version: 1.2.7
+        specifier: 2.0.2
+        version: 2.0.2
       '@vercel/drives':
-        specifier: ^1.2.5
-        version: 1.2.5
+        specifier: ^1.3.2
+        version: 1.3.2
       '@vercel/oidc':
-        specifier: 6.0.3
-        version: 6.0.3
+        specifier: 6.0.7
+        version: 6.0.7
       '@workflow/serde':
         specifier: 4.1.0-beta.2
         version: 4.1.0-beta.2
@@ -2916,34 +2916,23 @@ packages:
   '@vercel/cli-config@0.4.0':
     resolution: {integrity: sha512-7+DnWjfcHA/u2FjiPMknhlqZFmJZZq1qS5ziIxNH+3zNBo2U4NQjkJABKDGMZlLBlBLK94RXuA2dceC4SCFumA==}
 
-  '@vercel/cli-config@0.5.1':
-    resolution: {integrity: sha512-vysmbQNNeR01xcp9DMZlKJusTHAQ7H6nwTKgOgIy5u6Q8gmjkRa/cW16wYOCABnMCqtgv1p8no9bDFUphsr6hA==}
-
-  '@vercel/cli-config@0.6.1':
-    resolution: {integrity: sha512-2hW9CjHi0Ry+94F6BKIqVJg3s5X9Pe80AOHns3lNHaM3R/GLh5xVsOi0sY2uo97Vd6F50OmKaYKYt12BdMF5Ww==}
+  '@vercel/cli-config@0.6.3':
+    resolution: {integrity: sha512-dnXAmYu1qQwAorYnPvD/8A1RwAabbwBlbd1PZv/xwuc/NG1k95DecHoQG/3VT0IMiPNuD00Y0IafNwPUGzWw7w==}
 
   '@vercel/cli-exec@1.0.1':
     resolution: {integrity: sha512-g9XerViJ/paZujufXYcu5XYI2vU2rtB4sgdpjUHde5RnOkdmpu0ngH46LCFGHoPXO/C+qDPSczIHIRN+8Q2YKQ==}
     engines: {node: '>= 18'}
 
-  '@vercel/cli-exec@2.0.0':
-    resolution: {integrity: sha512-qB5O22IFMCOV5AC783P0SSIzn6+MNM8WJYkxDZP8TkAtn/sH03aJovyhRHMPk578kD8A/3RTJmCG4iSyB3JrPg==}
+  '@vercel/cli-exec@2.0.4':
+    resolution: {integrity: sha512-Fxduw9HQo3egHqXGwLKhHLFJDFpAyAqaCRVMo8X5iCqgeMvX6YUYVhXz9pelvGlnFi/izO0x8Bh8NyvBt3/qDw==}
     engines: {node: '>= 22'}
 
-  '@vercel/cli-exec@2.0.2':
-    resolution: {integrity: sha512-aHF6cO0yruJlX3qAQ3PvPMmOE089gIeWCMFmfqSXOpFPtBaHkh8Tdf2+k7dFDW8qzjWNpG9i7vFNrsYO2m8ywA==}
+  '@vercel/detect-agent@2.0.2':
+    resolution: {integrity: sha512-lVEvgx0uSxU/o3MYUR4TXNV2aAlGc3udQ7V8CY6jkAcQ22a2rYa+HEcjWy2ZEMECLEIKiGnG1dLW6SnEIHv1jQ==}
     engines: {node: '>= 22'}
 
-  '@vercel/detect-agent@1.2.7':
-    resolution: {integrity: sha512-5tWaC9V+u4SHcSMKBz9FQb3Dhl/1A2lQ6QqHovu8uQeb8dTyjEevpJMANm/uQEn/usYB63fpdjWYjkJ8/bGtjA==}
-    engines: {node: '>=14'}
-
-  '@vercel/detect-agent@2.0.0':
-    resolution: {integrity: sha512-ekW8fOwyeW9YUiShp8Cb7puriW36zqphNjSLaKgX1+tEG0zRHXu1qXDoyXZxiO4eoQuGtUFMXjANSxT7ZJAh/w==}
-    engines: {node: '>= 22'}
-
-  '@vercel/drives@1.2.5':
-    resolution: {integrity: sha512-x/6r9BiCB7tnUcp4ERuWkYRVByefq8UY1golBtgqLButggGWmyQj2bmzW5X67AWDsGxXF6RAeDbqK6EkiIUT/A==}
+  '@vercel/drives@1.3.2':
+    resolution: {integrity: sha512-lusOyuJU7DQegUXPV1U70hPyxvSNQR7WqTfz5MAWnM0nLcV50X6abk9kn41uWo5aKO6sJDnuW+uXZ8AB8q2vyQ==}
     engines: {node: '>=22.19.0'}
 
   '@vercel/functions@3.11.3':
@@ -2975,12 +2964,8 @@ packages:
     resolution: {integrity: sha512-LBNEPlKHv3ZAhOX2Dcj1hrxdmqYrdzxukGltouKbyjU8IeJvAFSuOHn5X0ZWg0qG2huANcgrHAb03giWeUyubQ==}
     engines: {node: '>= 20'}
 
-  '@vercel/oidc@6.0.0':
-    resolution: {integrity: sha512-xO3ya5a7JiX5YxKbt36U1l5tEEvAEqTLjz6xwpugo17EBEU3lStln3BUG1+RYVIbGWgpS96nGLM+XGdAfcnDLw==}
-    engines: {node: '>= 22'}
-
-  '@vercel/oidc@6.0.3':
-    resolution: {integrity: sha512-fZ1vuZwhE7QKQgMJyyS4gb/cE8nWrQx1GdANKe6IoflYa0LwzC6PvUW2F3tWQkWMgKoEQ31ouZP6ZugBhKVsaA==}
+  '@vercel/oidc@6.0.7':
+    resolution: {integrity: sha512-PqpMfte/FAuhwsRyXIrhl/kGip2cYNqnBF9FjyxN3ixs5D03vwKMXIenOsRxvY+QtNC1/hyA3honabkqwAmujg==}
     engines: {node: '>= 22'}
 
   '@vercel/queue@0.1.4':
@@ -8963,12 +8948,7 @@ snapshots:
       xdg-app-paths: 5.1.0
       zod: 4.6.7
 
-  '@vercel/cli-config@0.5.1':
-    dependencies:
-      xdg-app-paths: 5.1.0
-      zod: 4.6.7
-
-  '@vercel/cli-config@0.6.1':
+  '@vercel/cli-config@0.6.3':
     dependencies:
       xdg-app-paths: 5.1.0
       zod: 4.6.7
@@ -8977,23 +8957,17 @@ snapshots:
     dependencies:
       execa: 5.1.1
 
-  '@vercel/cli-exec@2.0.0':
+  '@vercel/cli-exec@2.0.4':
     dependencies:
       execa: 5.1.1
 
-  '@vercel/cli-exec@2.0.2':
+  '@vercel/detect-agent@2.0.2': {}
+
+  '@vercel/drives@1.3.2':
     dependencies:
-      execa: 5.1.1
-
-  '@vercel/detect-agent@1.2.7': {}
-
-  '@vercel/detect-agent@2.0.0': {}
-
-  '@vercel/drives@1.2.5':
-    dependencies:
-      '@vercel/cli-config': 0.5.1
-      '@vercel/detect-agent': 2.0.0
-      '@vercel/oidc': 6.0.0
+      '@vercel/cli-config': 0.6.3
+      '@vercel/detect-agent': 2.0.2
+      '@vercel/oidc': 6.0.7
       '@workflow/serde': 4.1.0-beta.2
       async-retry: 1.3.3
       ms: 2.1.3
@@ -9022,15 +8996,10 @@ snapshots:
       '@vercel/cli-exec': 1.0.1
       jose: 5.10.0
 
-  '@vercel/oidc@6.0.0':
+  '@vercel/oidc@6.0.7':
     dependencies:
-      '@vercel/cli-config': 0.5.1
-      '@vercel/cli-exec': 2.0.0
-
-  '@vercel/oidc@6.0.3':
-    dependencies:
-      '@vercel/cli-config': 0.6.1
-      '@vercel/cli-exec': 2.0.2
+      '@vercel/cli-config': 0.6.3
+      '@vercel/cli-exec': 2.0.4
 
   '@vercel/queue@0.1.4':
     dependencies:

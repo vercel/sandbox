@@ -11,7 +11,8 @@ minimumReleaseAge: 2880
 minimumReleaseAgeExclude:
   - "@vercel/drives"
   - undici
-  # OIDC 6.0.3 and the two CLI packages it pins for local token refresh.
-  - "@vercel/oidc@6.0.3"
-  - "@vercel/cli-config@0.6.1"
-  - "@vercel/cli-exec@2.0.2"
+  # The first versions published with npm approval, which `trustPolicy: no-downgrade` accepts.
+  - "@vercel/oidc@6.0.7"
+  - "@vercel/cli-config@0.6.3"
+  - "@vercel/cli-exec@2.0.4"
+  - "@vercel/detect-agent@2.0.2"
