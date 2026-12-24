@@ -2,8 +2,8 @@ import chalk from "chalk";
 import type { Sandbox } from "@vercel/sandbox";
 
 interface Scope {
-  team: string;
-  project: string;
+  team?: string;
+  project?: string;
   teamSlug?: string;
   projectSlug?: string;
 }
@@ -31,59 +31,34 @@ export function printSandboxSummary(opts: {
   const routes = sandbox.routes.filter(
     (x) => x.port !== sandbox.interactivePort,
   );
-  const hasPorts = routes.length > 0;
 
   process.stderr.write("✅ Sandbox ");
   process.stdout.write(chalk.cyan(sandbox.name));
   process.stderr.write(" " + action + ".\n");
-  process.stderr.write(
-    chalk.dim("   │ ") + "team: " + chalk.cyan(teamDisplay) + "\n",
-  );
-  process.stderr.write(
-    chalk.dim("   │ ") + "region: " + chalk.cyan(sandbox.region) + "\n",
-  );
+
+  const lines: string[] = [];
+  if (teamDisplay) {
+    lines.push("team: " + chalk.cyan(teamDisplay));
+  }
+  lines.push("region: " + chalk.cyan(sandbox.region));
   if (sandbox.networkId) {
-    process.stderr.write(
-      chalk.dim("   │ ") +
-        "secure compute network: " +
-        chalk.cyan(sandbox.networkId) +
-        "\n",
-    );
+    lines.push("secure compute network: " + chalk.cyan(sandbox.networkId));
   }
-
-  // With a connect hint, the hint becomes the closing "╰" line.
-  const close = (last: boolean) =>
-    chalk.dim(last && !connectHint ? "   ╰ " : "   │ ");
-
-  if (hasPorts) {
-    process.stderr.write(
-      chalk.dim("   │ ") + "project: " + chalk.cyan(projectDisplay) + "\n",
-    );
-    process.stderr.write(chalk.dim("   │ ") + "ports:\n");
-    for (let i = 0; i < routes.length; i++) {
-      const route = routes[i];
-      const isLast = i === routes.length - 1;
-      process.stderr.write(
-        close(isLast) +
-          "• " +
-          route.port +
-          " -> " +
-          chalk.cyan(route.url) +
-          "\n",
-      );
+  if (projectDisplay) {
+    lines.push("project: " + chalk.cyan(projectDisplay));
+  }
+  if (routes.length > 0) {
+    lines.push("ports:");
+    for (const route of routes) {
+      lines.push("• " + route.port + " -> " + chalk.cyan(route.url));
     }
-  } else {
-    process.stderr.write(
-      close(true) + "project: " + chalk.cyan(projectDisplay) + "\n",
-    );
+  }
+  if (connectHint) {
+    lines.push("connect with: " + chalk.cyan(`sandbox ssh ${sandbox.name}`));
   }
 
-  if (connectHint) {
-    process.stderr.write(
-      chalk.dim("   ╰ ") +
-        "connect with: " +
-        chalk.cyan(`sandbox ssh ${sandbox.name}`) +
-        "\n",
-    );
+  for (let i = 0; i < lines.length; i++) {
+    const prefix = chalk.dim(i === lines.length - 1 ? "   ╰ " : "   │ ");
+    process.stderr.write(prefix + lines[i] + "\n");
   }
 }

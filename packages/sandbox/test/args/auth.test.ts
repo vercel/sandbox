@@ -48,6 +48,8 @@ describe("token", () => {
     delete process.env.VERCEL_AUTH_TOKEN;
     delete process.env.VERCEL_OIDC_TOKEN;
     delete process.env.VERCEL_TOKEN;
+    delete process.env.VERCEL_SANDBOX_API_URL;
+    delete process.env.VERCEL_SANDBOX_API_TOKEN;
     delete process.env.CI;
   });
 
@@ -244,6 +246,83 @@ describe("token", () => {
       expect(mockLogin).toHaveBeenCalled();
       expect(mockGetVercelCliToken).toHaveBeenCalledTimes(2);
       expect(result.token).toBe("token-after-login");
+    });
+  });
+
+  describe("custom VERCEL_SANDBOX_API_URL", () => {
+    async function parseToken(args: string[] = []) {
+      const { token } = await import("../../src/args/auth.ts");
+      const command = cmd.command({
+        name: "test",
+        args: { token },
+        handler: (a) => a,
+      });
+      return cmd.run(command, args);
+    }
+
+    test("isolates all Vercel cloud credentials, suppresses DPoP, and allows empty token without login", async () => {
+      process.env.VERCEL_SANDBOX_API_URL = "http://127.0.0.1:4567";
+      process.env.VERCEL_AUTH_TOKEN = "cloud-auth-token";
+      process.env.VERCEL_OIDC_TOKEN = "cloud-oidc-token";
+      process.env.VERCEL_TOKEN = "cloud-pat-token";
+      process.env.CI = "true";
+      mockGetVercelCliToken.mockResolvedValue("stored-cli-token");
+
+      const dpopProvider = vi.fn(() => ({ authorization: "DPoP vca_token" }));
+      const { setAuthHeadersProvider, authHeadersFor } = await import(
+        "../../src/auth-headers.ts"
+      );
+      setAuthHeadersProvider(dpopProvider);
+
+      const result = await parseToken();
+      expect(result.token).toBe("");
+      expect(authHeadersFor(result.token)).toBeUndefined();
+      expect(dpopProvider).not.toHaveBeenCalled();
+      expect(mockGetVercelOidcToken).not.toHaveBeenCalled();
+      expect(mockGetVercelCliToken).not.toHaveBeenCalled();
+      expect(mockGetAuth).not.toHaveBeenCalled();
+      expect(mockLogin).not.toHaveBeenCalled();
+    });
+
+    test("uses VERCEL_SANDBOX_API_TOKEN and lets --token take precedence", async () => {
+      process.env.VERCEL_SANDBOX_API_URL = "http://127.0.0.1:4567";
+      process.env.VERCEL_SANDBOX_API_TOKEN = "  custom-api-token  ";
+      process.env.VERCEL_AUTH_TOKEN = "cloud-auth-token";
+
+      expect((await parseToken()).token).toBe("custom-api-token");
+      expect((await parseToken(["--token=explicit-flag-token"])).token).toBe(
+        "explicit-flag-token",
+      );
+      expect(mockGetVercelCliToken).not.toHaveBeenCalled();
+      expect(mockLogin).not.toHaveBeenCalled();
+    });
+
+    test.each([
+      "https://api.vercel.com",
+      "https://api.vercel.com/",
+      "https://API.VERCEL.COM:443/",
+      "https://vercel.com/api",
+    ])("keeps default Vercel cloud auth for %s", async (apiUrl) => {
+      process.env.VERCEL_SANDBOX_API_URL = apiUrl;
+      process.env.VERCEL_SANDBOX_API_TOKEN = "should-be-ignored";
+      process.env.VERCEL_AUTH_TOKEN = "cloud-auth-token";
+
+      expect((await parseToken()).token).toBe("cloud-auth-token");
+    });
+
+    test("rejects an invalid VERCEL_SANDBOX_API_URL without falling back to cloud auth", async () => {
+      process.env.VERCEL_SANDBOX_API_URL = "ftp://example.com";
+      process.env.VERCEL_AUTH_TOKEN = "cloud-auth-token";
+
+      const { token } = await import("../../src/args/auth.ts");
+      const command = cmd.command({
+        name: "test",
+        args: { token },
+        handler: (a) => a,
+      });
+      expect((await cmd.runSafely(command, []))._tag).toBe("error");
+      expect(mockGetVercelCliToken).not.toHaveBeenCalled();
+      expect(mockLogin).not.toHaveBeenCalled();
     });
   });
 });

@@ -24,7 +24,7 @@ async function getCurrentCommand({
 }: {
   sandbox: string;
   commandId: string;
-  scope: { token: string; team: string; project: string };
+  scope: { token: string; team?: string; project?: string };
 }) {
   const sandbox = await sandboxClient.get({
     name,

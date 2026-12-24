@@ -169,6 +169,18 @@ describe("formatApiError", () => {
     const styled = await formatApiError(apiError);
     expect(styled.message).not.toContain("sandbox ls");
   });
+
+  it("points at --token and VERCEL_SANDBOX_API_TOKEN on 401 for custom endpoints", async () => {
+    vi.stubEnv("VERCEL_SANDBOX_API_URL", "http://127.0.0.1:4567");
+    try {
+      const styled = await formatApiError(makeApiError(401));
+      expect(styled.message).toContain("--token");
+      expect(styled.message).toContain("VERCEL_SANDBOX_API_TOKEN");
+      expect(styled.message).not.toContain("sandbox login");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });
 
 describe("formatApiTimeoutError / formatStreamError", () => {

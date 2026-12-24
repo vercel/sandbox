@@ -7,7 +7,9 @@ import { withFreshAuthRetry } from "../util/fresh-auth-retry";
 import type { ProvidesHelp } from "cmd-ts/dist/esm/helpdoc";
 import {
   getEnvironmentCredentials,
+  isCustomBaseUrl,
   NotOk,
+  resolveBaseUrl,
 } from "@vercel/sandbox/dist/auth/index.js";
 import chalk from "chalk";
 import createDebugger from "debug";
@@ -66,8 +68,8 @@ const team: typeof scopeParser = {
  */
 export const scope: ArgParser<{
   token: string;
-  project: string;
-  team: string;
+  project?: string;
+  team?: string;
   projectSlug?: string;
   teamSlug?: string;
 }> &
@@ -78,6 +80,23 @@ export const scope: ArgParser<{
     team.register?.(ctx);
   },
   async parse(context) {
+    let customBaseUrl: boolean;
+    try {
+      customBaseUrl = isCustomBaseUrl(resolveBaseUrl());
+    } catch (err) {
+      return {
+        _tag: "error",
+        error: {
+          errors: [
+            {
+              nodes: [],
+              message: err instanceof Error ? err.message : String(err),
+            },
+          ],
+        },
+      };
+    }
+
     const t = await token.parse(context);
     if (t._tag === "error") {
       return t;
@@ -100,6 +119,22 @@ export const scope: ArgParser<{
 
     if (teamId._tag === "error") {
       return teamId;
+    }
+
+    // Custom endpoints do not require team/project scope and must never
+    // consult Vercel cloud APIs, `.vercel/project.json`, or VERCEL_ORG_ID /
+    // VERCEL_PROJECT_ID. Explicit --scope / --team / --project flags still pass through.
+    if (customBaseUrl) {
+      return {
+        _tag: "ok",
+        value: {
+          token: t.value,
+          project: projectId.value,
+          team: teamId.value,
+          projectSlug: undefined,
+          teamSlug: undefined,
+        },
+      };
     }
 
     const environment = isEnvironmentToken(t.value)

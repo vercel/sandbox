@@ -58,8 +58,8 @@ describe("scope", () => {
       "--token=123",
     ]);
     expectTypeOf(result.scope).toEqualTypeOf<{
-      team: string;
-      project: string;
+      team?: string;
+      project?: string;
       token: string;
       projectSlug?: string;
       teamSlug?: string;
@@ -170,8 +170,8 @@ describe("scope", () => {
     process.env.VERCEL_AUTH_TOKEN = "from-env";
     const result = await cmd.run(command, ["--scope=team", "--project=proj"]);
     expectTypeOf(result.scope).toEqualTypeOf<{
-      team: string;
-      project: string;
+      team?: string;
+      project?: string;
       token: string;
       projectSlug?: string;
       teamSlug?: string;
@@ -237,5 +237,84 @@ describe("scope", () => {
     expect(result.scope.token).toBe(newToken);
     expect(result.scope.team).toBe("new-team");
     expect(result.scope.project).toBe("new-project");
+  });
+
+  describe("custom VERCEL_SANDBOX_API_URL", () => {
+    const getInferScope = async () =>
+      vi.mocked(
+        (await import("@vercel/sandbox/dist/auth/index.js")).inferScope,
+      );
+
+    test("skips cloud inference, .vercel/project.json, and env org/project", async () => {
+      const inferScope = await getInferScope();
+      inferScope.mockClear();
+
+      const directory = mkdtempSync(join(tmpdir(), "linked-custom-"));
+      mkdirSync(join(directory, ".vercel"));
+      writeFileSync(
+        join(directory, ".vercel", "project.json"),
+        JSON.stringify({ orgId: "team_from_link", projectId: "prj_from_link" }),
+      );
+      const cwd = vi.spyOn(process, "cwd").mockReturnValue(directory);
+
+      process.env.VERCEL_SANDBOX_API_URL = "http://127.0.0.1:4567";
+      process.env.VERCEL_AUTH_TOKEN = "cloud-auth-token";
+      process.env.VERCEL_TOKEN = "cloud-pat-token";
+      process.env.VERCEL_ORG_ID = "team_from_env";
+      process.env.VERCEL_PROJECT_ID = "prj_from_env";
+
+      const result = await cmd
+        .run(command, [])
+        .finally(() => cwd.mockRestore());
+
+      expect(result.scope).toEqual({
+        token: "",
+        team: undefined,
+        project: undefined,
+        projectSlug: undefined,
+        teamSlug: undefined,
+      });
+      expect(inferScope).not.toHaveBeenCalled();
+    });
+
+    test("uses VERCEL_SANDBOX_API_TOKEN and forwards explicit --scope/--project", async () => {
+      const inferScope = await getInferScope();
+      inferScope.mockClear();
+
+      process.env.VERCEL_SANDBOX_API_URL = "http://127.0.0.1:4567";
+      process.env.VERCEL_SANDBOX_API_TOKEN = "custom-token";
+
+      const result = await cmd.run(command, [
+        "--scope=local-team",
+        "--project=local-proj",
+      ]);
+
+      expect(result.scope).toMatchObject({
+        token: "custom-token",
+        team: "local-team",
+        project: "local-proj",
+      });
+      expect(inferScope).not.toHaveBeenCalled();
+    });
+
+    test("keeps default cloud scope inference for default origin and errors on invalid URL", async () => {
+      const inferScope = await getInferScope();
+      inferScope.mockClear();
+
+      process.env.VERCEL_SANDBOX_API_URL = "https://api.vercel.com/";
+      process.env.VERCEL_AUTH_TOKEN = "cloud-auth-token";
+      delete process.env.VERCEL_OIDC_TOKEN;
+
+      const ok = await cmd.run(command, []);
+      expect(inferScope).toHaveBeenCalled();
+      expect(ok.scope).toMatchObject({
+        token: "cloud-auth-token",
+        team: "team_default",
+        project: "prj_default",
+      });
+
+      process.env.VERCEL_SANDBOX_API_URL = "https://user:pass@example.com";
+      expect((await cmd.runSafely(command, []))._tag).toBe("error");
+    });
   });
 });

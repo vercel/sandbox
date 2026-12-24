@@ -321,7 +321,13 @@ export const create = cmd.command({
         });
       } finally {
         if (launcher && !silent) {
-          const scopeFlags = `--scope=${scope.team} --project=${scope.project}`;
+          const scopeFlags = [
+            scope.team ? `--scope=${scope.team}` : undefined,
+            scope.project ? `--project=${scope.project}` : undefined,
+          ]
+            .filter(Boolean)
+            .join(" ");
+          const scopeSegment = scopeFlags ? ` ${scopeFlags}` : "";
           const envFlags =
             launcher.reconnectEnv === "explicit"
               ? Object.keys(envVars)
@@ -343,14 +349,14 @@ export const create = cmd.command({
             chalk.dim("   │ ") +
               "Reconnect: " +
               chalk.cyan(
-                `sandbox exec ${scopeFlags} --interactive${envFlags} ${sandbox.name} -- ${[launcher.command, ...launcher.reconnectArgs].join(" ")}`,
+                `sandbox exec${scopeSegment} --interactive${envFlags} ${sandbox.name} -- ${[launcher.command, ...launcher.reconnectArgs].join(" ")}`,
               ) +
               "\n",
           );
           process.stderr.write(
             chalk.dim("   ╰ ") +
               "Stop: " +
-              chalk.cyan(`sandbox stop ${scopeFlags} ${sandbox.name}`) +
+              chalk.cyan(`sandbox stop${scopeSegment} ${sandbox.name}`) +
               "\n",
           );
         }
