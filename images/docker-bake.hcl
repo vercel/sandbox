@@ -23,7 +23,7 @@ variable "UBUNTU_IMAGE" {
 }
 
 variable "UBUNTU_SNAPSHOT" {
-  default = "20261222T060000Z"
+  default = "20261225T060000Z"
 }
 
 variable "ARCH_IMAGE" {
@@ -99,11 +99,11 @@ variable "GH_VERSION" {
 }
 
 variable "CLAUDE_CODE_VERSION" {
-  default = "2.1.355"
+  default = "2.1.358"
 }
 
 variable "CODEX_VERSION" {
-  default = "0.179.0"
+  default = "0.180.0"
 }
 
 variable "OPENCODE_VERSION" {
@@ -119,7 +119,7 @@ variable "FX_VERSION" {
 }
 
 variable "VERCEL_CLI_VERSION" {
-  default = "69.7.0"
+  default = "69.10.0"
 }
 
 variable "YAY_BIN_COMMIT" {
