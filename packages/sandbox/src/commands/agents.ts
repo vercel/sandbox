@@ -1,3 +1,5 @@
+import type { Sandbox } from "@vercel/sandbox";
+
 export const agentNames = ["opencode", "claude", "pi", "codex", "fx"] as const;
 
 type Agent = {
@@ -51,3 +53,40 @@ export const agents: Record<(typeof agentNames)[number], Agent> = {
     reconnectEnv: "explicit",
   },
 };
+
+export const fxChannels = ["latest", "stable", "dev"] as const;
+
+export async function updateFx(
+  sandbox: Sandbox,
+  channel: (typeof fxChannels)[number] | undefined,
+  env: Record<string, string>,
+  silent: boolean,
+) {
+  const autoUpgrade = env.FX_AUTO_UPGRADE?.trim().toLowerCase();
+  if (!channel && (autoUpgrade === "0" || autoUpgrade === "false")) return;
+
+  const target = channel === "dev" ? "dev" : "stable";
+  try {
+    const result = await sandbox.runCommand({
+      cmd: "fx",
+      args: ["upgrade", "--channel", target],
+      env,
+      timeoutMs: 30_000,
+    });
+    if (result.exitCode !== 0) {
+      throw new Error(`fx upgrade exited with code ${result.exitCode}.`);
+    }
+  } catch (cause) {
+    if (channel) {
+      throw new Error(
+        `Unable to update fx on the ${target} channel in the sandbox.`,
+        { cause },
+      );
+    }
+    if (!silent) {
+      process.stderr.write(
+        "Unable to update fx; using the installed version.\n",
+      );
+    }
+  }
+}
