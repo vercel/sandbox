@@ -1,5 +1,14 @@
 # sandbox
 
+## 5.4.2
+
+### Patch Changes
+
+- Update `@vercel/oidc` to 6.0.7 and `@vercel/detect-agent` to 2.0.2, and require `@vercel/drives` 1.3.2 or later, so `@vercel/sandbox` installs under pnpm's `trustPolicy: no-downgrade` without exemptions. ([#589](https://github.com/vercel/sandbox/pull/589))
+
+- Updated dependencies [[`902dfcf9cf31f4968b59100e36ce42c6d8920447`](https://github.com/vercel/sandbox/commit/902dfcf9cf31f4968b59100e36ce42c6d8920447)]:
+  - @vercel/sandbox@5.4.2
+
 ## 5.4.1
 
 ### Patch Changes
