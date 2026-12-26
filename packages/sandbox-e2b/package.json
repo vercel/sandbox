@@ -1,0 +1,56 @@
+{
+  "name": "@vercel/sandbox-e2b",
+  "version": "0.0.0",
+  "description": "E2B-compatible API endpoints backed by Vercel Sandbox",
+  "type": "module",
+  "main": "dist/index.cjs",
+  "module": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs",
+      "default": "./dist/index.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "clean": "rm -rf node_modules dist",
+    "build": "tsdown",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [
+    "vercel",
+    "sandbox",
+    "e2b"
+  ],
+  "homepage": "https://vercel.com/docs/vercel-sandbox",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/vercel/sandbox.git",
+    "directory": "packages/sandbox-e2b"
+  },
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "peerDependencies": {
+    "@vercel/sandbox": "workspace:^"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.12",
+    "@vercel/sandbox": "workspace:^",
+    "@vercel/sandbox-mock": "workspace:^",
+    "e2b": "2.67.1",
+    "tsdown": "catalog:",
+    "typescript": "5.8.3",
+    "vitest": "catalog:"
+  }
+}
