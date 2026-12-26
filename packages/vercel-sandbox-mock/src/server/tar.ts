@@ -1,6 +1,6 @@
 import zlib from "node:zlib";
 import { Readable } from "node:stream";
-import { extract, type Headers as TarHeaders } from "tar-stream";
+import { extract } from "tar-stream";
 
 export interface TarEntry {
   name: string;
@@ -21,9 +21,9 @@ export async function extractTarGz(body: Buffer): Promise<TarEntry[]> {
   await new Promise<void>((resolve, reject) => {
     extractor.on(
       "entry",
-      (header: TarHeaders, stream: Readable, next: (err?: unknown) => void) => {
+      (header, stream, next) => {
         const chunks: Buffer[] = [];
-        stream.on("data", (chunk: Buffer) => chunks.push(chunk));
+        stream.on("data", (chunk) => chunks.push(Buffer.from(chunk as Uint8Array)));
         stream.on("end", () => {
           if (header.type === "file") {
             entries.push({
