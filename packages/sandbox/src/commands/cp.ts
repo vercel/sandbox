@@ -148,8 +148,10 @@ export const cp = cmd.command({
         const canStream =
           sourceStat.isFile() &&
           !DESCRIPTOR_PATH.test(path.resolve(source.path)) &&
-          !(localSourceStat?.isSymbolicLink() &&
-            DESCRIPTOR_PATH.test(await fs.realpath(source.path)));
+          !(
+            localSourceStat?.isSymbolicLink() &&
+            DESCRIPTOR_PATH.test(await fs.realpath(source.path))
+          );
         const input = canStream
           ? { localPath: source.path }
           : { content: await fs.readFile(source.path) };
@@ -159,9 +161,10 @@ export const cp = cmd.command({
           {
             path: dest.path,
             ...input,
-            mode: recursive && localSourceStat?.isFile()
-              ? localSourceStat.mode & 0o777
-              : undefined,
+            mode:
+              recursive && localSourceStat?.isFile()
+                ? localSourceStat.mode & 0o777
+                : undefined,
           },
         ]);
       } catch (error) {
@@ -223,6 +226,19 @@ export const cp = cmd.command({
 
 type SandboxHandle = Awaited<ReturnType<typeof sandboxClient.get>>;
 
+async function replaceSymlink(
+  target: string,
+  destPath: string,
+  sandbox: SandboxHandle,
+) {
+  const existing = await sandbox.fs.lstat(destPath).catch((error) => {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  });
+  if (existing?.isSymbolicLink()) await sandbox.fs.unlink(destPath);
+  await sandbox.fs.symlink(target, destPath);
+}
+
 async function uploadDirectory(
   localDir: string,
   dest: RemotePath,
@@ -256,9 +272,10 @@ async function uploadDirectory(
   }
 
   for (const symlink of symlinks) {
-    await sandbox.fs.symlink(
+    await replaceSymlink(
       symlink.target,
       path.posix.join(dest.path, symlink.rel),
+      sandbox,
     );
     done += 1;
   }
@@ -287,7 +304,7 @@ async function uploadSymlink(
 ) {
   const target = await fs.readlink(localPath);
   await sandbox.fs.mkdir(path.posix.dirname(dest.path), { recursive: true });
-  await sandbox.fs.symlink(target, dest.path);
+  await replaceSymlink(target, dest.path, sandbox);
   ora().succeed(`Copied ${localPath} to ${dest.sandboxName}:${dest.path}`);
 }
 
