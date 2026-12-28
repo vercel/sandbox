@@ -196,6 +196,8 @@ export const SandboxRoute = z.object({
   url: z.string(),
   subdomain: z.string(),
   port: z.number(),
+  /** True when the platform reserves the route, such as the interactive shell port. Absent for user ports. */
+  system: z.boolean().optional(),
 });
 
 export type SnapshotMetadata = z.infer<typeof Snapshot>;
