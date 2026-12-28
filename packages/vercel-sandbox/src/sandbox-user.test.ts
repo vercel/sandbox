@@ -138,6 +138,30 @@ describe("validateName (unit)", () => {
       );
     },
   );
+
+  it.each([false, true])(
+    "forwards maxOutputBytes when running as a user (sudo: %s)",
+    async (sudo) => {
+      const sandbox = new Sandbox({
+        client: {} as any,
+        routes: [],
+        sandbox: { id: "test" } as any,
+      });
+      const runCommand = vi
+        .spyOn(sandbox, "runCommand")
+        .mockResolvedValue({} as any);
+
+      await sandbox.asUser("alice").runCommand({
+        cmd: "echo",
+        maxOutputBytes: 1024,
+        sudo,
+      });
+
+      expect(runCommand).toHaveBeenCalledWith(
+        expect.objectContaining({ maxOutputBytes: 1024 }),
+      );
+    },
+  );
 });
 
 describe.skipIf(process.env.RUN_INTEGRATION_TESTS !== "1")(
