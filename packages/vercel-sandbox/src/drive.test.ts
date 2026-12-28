@@ -198,6 +198,26 @@ describe("Drive", () => {
     expect(mockFetch.mock.calls[0][1]?.method).toBe("GET");
   });
 
+  it("gives a failed drive request checked as an APIError its HTTP status", async () => {
+    const mockFetch = vi.fn<typeof fetch>(
+      async () =>
+        new Response(
+          JSON.stringify({
+            error: { code: "not_found", message: "Drive not found." },
+          }),
+          { status: 404, headers: { "content-type": "application/json" } },
+        ),
+    );
+
+    const error: unknown = await Drive.get({
+      ...CREDENTIALS,
+      name: "missing",
+      fetch: mockFetch,
+    }).catch((error: unknown) => error);
+
+    expect(error instanceof APIError && error.status).toBe(404);
+  });
+
   it("uses the same client to delete a fetched drive", async () => {
     const mockFetch = vi.fn<typeof fetch>(async () =>
       jsonResponse({ drive: drivePayload }),

@@ -23,10 +23,15 @@ export class APIError<ErrorData = unknown> extends Error {
 
   // Keep existing Sandbox error checks working for drive requests.
   static [Symbol.hasInstance](value: unknown): boolean {
-    return (
-      super[Symbol.hasInstance](value) ||
-      (this === APIError && value instanceof Drives.APIError)
-    );
+    if (super[Symbol.hasInstance](value)) {
+      return true;
+    }
+    if (this !== APIError || !(value instanceof Drives.APIError)) {
+      return false;
+    }
+    // A Drives error has the response but no `status`, which this class always sets.
+    Object.assign(value, { status: value.response.status });
+    return true;
   }
 
   constructor(response: Response, options?: Options<ErrorData>) {
