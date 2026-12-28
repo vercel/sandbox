@@ -59,7 +59,7 @@ Examples:
 
 – Read and write files in an existing sandbox
 
-  $ sandbox read <name> /vercel/sandbox/package.json
+  $ sandbox read <name> /vercel/package.json
 ```
 
 ## `sandbox list`
@@ -1034,13 +1034,13 @@ Examples:
 
 – Write a file from a heredoc
 
-  $ sandbox write my-sandbox /vercel/sandbox/hello.js <<'EOF'
+  $ sandbox write my-sandbox /vercel/hello.js <<'EOF'
 console.log("hello");
 EOF
 
 – Upload a local file
 
-  $ sandbox write my-sandbox /vercel/sandbox/app.js < ./app.js
+  $ sandbox write my-sandbox /vercel/app.js < ./app.js
 ```
 
 ## `sandbox connect`

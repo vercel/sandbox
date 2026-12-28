@@ -1,5 +1,6 @@
 import {
   BaseClient,
+  extractServerError,
   isCustomBaseUrl,
   parseOrThrow,
   resolveBaseUrl,
@@ -867,6 +868,7 @@ export class APIClient extends BaseClient {
       }
       throw new APIError(response, {
         message: `Unexpected response reading file: status ${response.status}, content-type ${contentType || "(none)"}`,
+        code: extractServerError(json)?.code,
         json,
         text,
       });

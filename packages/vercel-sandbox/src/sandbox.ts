@@ -643,8 +643,7 @@ export class Sandbox implements ExecutionContext {
   }
 
   /**
-   * The default working directory of the current session (e.g.
-   * `/vercel/sandbox`).
+   * The default working directory of the current session (e.g. `/vercel`).
    */
   public get cwd(): string {
     return this.currentSession().cwd;
@@ -772,7 +771,7 @@ export class Sandbox implements ExecutionContext {
    * The returned object is async-iterable to auto-paginate through all pages:
    *
    * ```ts
-   * const result = await Sandbox.list({ namePrefix: "ci-" });
+   * const result = await Sandbox.list({ namePrefix: "ci-", sortBy: "name" });
    * for await (const sandbox of result) { ... }
    * // or: await result.toArray();
    * // or: for await (const page of result.pages()) { ... }
@@ -1002,7 +1001,8 @@ export class Sandbox implements ExecutionContext {
   }
 
   /**
-   * Retrieve an existing sandbox and resume its session.
+   * Retrieve an existing sandbox. Pass `resume: true` to also resume a
+   * stopped session.
    *
    * @param params - Get parameters and optional credentials.
    * @returns A promise resolving to the {@link Sandbox}.
@@ -1184,7 +1184,9 @@ export class Sandbox implements ExecutionContext {
    */
   currentSession(): Session {
     if (!this.session) {
-      throw new Error("No active session. Run a command or call resume first.");
+      throw new Error(
+        "No active session. Run a command first, or get the sandbox with `resume: true`.",
+      );
     }
     return this.session;
   }
@@ -1404,7 +1406,7 @@ export class Sandbox implements ExecutionContext {
 
   /**
    * Write files to the filesystem of this sandbox.
-   * Defaults to writing to /vercel/sandbox unless an absolute path is specified.
+   * Defaults to writing to the working directory ({@link Sandbox.cwd}) unless an absolute path is specified.
    * Writes files using the sandbox's default user.
    *
    * @param files - Files with a sandbox path, content or a local regular file path, and optional permissions.
@@ -1824,7 +1826,8 @@ export class Sandbox implements ExecutionContext {
 
   /**
    * Create a snapshot from this currently running sandbox. New sandboxes can
-   * then be created from this snapshot using {@link Sandbox.createFromSnapshot}.
+   * then be created from this snapshot using {@link Sandbox.create} with
+   * `source: { type: "snapshot", snapshotId }`.
    *
    * Note: this sandbox will be stopped as part of the snapshot creation process.
    *

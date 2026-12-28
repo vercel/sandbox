@@ -107,7 +107,11 @@ export class BaseClient {
     );
     this.baseUrl = stripTrailingSlashes(params.baseUrl);
     this.debug = params.debug ?? process.env.DEBUG_FETCH === "true";
-    this.token = params.token;
+    Object.defineProperty(this, "token", {
+      value: params.token,
+      writable: true,
+      enumerable: false,
+    });
     this.agent = params.fetch ? LEGACY_COMPATIBLE_AGENT : DEFAULT_AGENT;
   }
 
@@ -184,18 +188,19 @@ function extractSandboxName(url: string): string | undefined {
  */
 const ErrorResponseBody = z.object({
   error: z.object({
-    message: z.string(),
+    code: z.string().optional(),
+    message: z.string().optional(),
   }),
 });
 
 /**
- * Extract the server-provided error message from an error response body so
- * it can be surfaced in APIError.message. Returns undefined for any other
+ * Extract the server-provided error code and message from an error response
+ * body so they can be surfaced on APIError. Returns undefined for any other
  * body shape.
  */
-function extractServerMessage(json: unknown): string | undefined {
+export function extractServerError(json: unknown) {
   const parsed = ErrorResponseBody.safeParse(json);
-  return parsed.success ? parsed.data.error.message : undefined;
+  return parsed.success ? parsed.data.error : undefined;
 }
 
 /**
@@ -245,11 +250,12 @@ export async function parse<Data, ErrorData>(
   }
 
   if (!response.ok) {
-    const serverMessage = extractServerMessage(json);
+    const serverError = extractServerError(json);
     return new APIError<ErrorData>(response, {
-      message: serverMessage
-        ? `Status code ${response.status} is not ok: ${serverMessage}`
+      message: serverError?.message
+        ? `Status code ${response.status} is not ok: ${serverError.message}`
         : `Status code ${response.status} is not ok`,
+      code: serverError?.code,
       json: json as ErrorData,
       text,
       sessionId,

@@ -246,7 +246,7 @@ export class Snapshot {
    * Retrieve an existing snapshot.
    *
    * @param params - Get parameters and optional credentials.
-   * @returns A promise resolving to the {@link Sandbox}.
+   * @returns A promise resolving to the {@link Snapshot}.
    */
   static async get(
     params: (GetSnapshotParams | (GetSnapshotParams & Credentials)) &
