@@ -1,6 +1,6 @@
 ---
 name: sandbox
-description: Creates isolated Linux MicroVMs using Vercel Sandbox SDK. Use when building code execution environments, running untrusted code, spinning up dev servers, testing in isolation, granting a sandbox GitHub repository access, streaming a sandbox desktop for graphical applications or computer-use agents, or when the user mentions "sandbox", "microvm", "isolated execution", or "@vercel/sandbox".
+description: Creates isolated Linux MicroVMs using Vercel Sandbox SDK. Use when building code execution environments, running untrusted code, spinning up dev servers, testing in isolation, granting a sandbox GitHub repository access, streaming a sandbox desktop for graphical applications or computer-use agents, driving an Android phone, or when the user mentions "sandbox", "microvm", "isolated execution", or "@vercel/sandbox".
 metadata:
   author: Vercel Inc.
   version: "2.0"
@@ -1231,6 +1231,87 @@ again, resume it with `sandbox exec desktop -- true`, then run the
   only.
 - If the desktop does not start, run `screen-relay status` and
   `screen-relay logs` in the sandbox.
+
+## Android Phone
+
+Vercel Labs publishes an image that boots Android 16 in an arm64 sandbox. Drive
+the phone with `adb` from inside the sandbox. A person can watch it, or take
+over, in a browser viewer. Guide:
+https://vercel.com/docs/sandbox/examples/android
+
+### Start a Phone
+
+Create the sandbox from the public image with port 8080 published, then boot
+Android:
+
+```bash
+sandbox create --name android --vcpus 4 --timeout 30m -p 8080 \
+  --image vercel-labs/sandbox/android:latest
+sandbox exec android -- android-up --wait --url $(sandbox domain android 8080)
+```
+
+```typescript
+const sandbox = await Sandbox.getOrCreate({
+  name: "android",
+  image: "vercel-labs/sandbox/android:latest",
+  ports: [8080],
+  resources: { vcpus: 4 },
+  timeout: 30 * 60 * 1000,
+});
+
+const up = await sandbox.runCommand("android-up", [
+  "--wait",
+  "--url",
+  sandbox.domain(8080),
+]);
+if (up.exitCode !== 0) {
+  throw new Error("Android did not start");
+}
+const viewerLink = (await up.stdout()).match(/LIVE_URL=(\S+)/)?.[1];
+```
+
+- The phone is ready about 5 seconds after the sandbox is created.
+- 4 vCPUs run taps and screen reads as fast as 8. Ask for 8 when a person
+  watches the stream.
+- `android-up` prints `ANDROID_READY=1` and the viewer link as `LIVE_URL=`. The
+  link ends in a `#token=` fragment.
+  Anyone with the link can view and control the phone. Give it to the user, and
+  keep it out of logs, repositories, and messages a model can read.
+
+### Drive the Phone
+
+Read the screen, act, then read again to check the result:
+
+```bash
+sandbox exec android -- adb install /tmp/app.apk
+sandbox exec android -- adb shell am start -n com.example.app/.MainActivity
+sandbox exec android -- sh -c \
+  'adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null && adb shell cat /data/local/tmp/ui.xml'
+sandbox exec android -- adb shell input tap 360 760
+sandbox exec android -- sh -c 'adb exec-out screencap -p > /tmp/screen.png'
+sandbox copy android:/tmp/screen.png ./screen.png
+```
+
+- The dump is XML with one `node` per element. Tap the center of the
+  element's `bounds`. Coordinates are pixels on a 720 by 1520 screen.
+- A dump takes 2 seconds. Prefer it to a screenshot for finding elements, and
+  take a screenshot when you need to see the result.
+- `adb shell input text` types ASCII only.
+- The phone has no Google Play services. An app that needs them stops at its
+  first screen.
+- Copy an APK in with `sandbox copy ./app.apk android:/tmp/app.apk`, or
+  download it in the sandbox with `curl`.
+
+### Stop and Start Again
+
+```bash
+sandbox stop android
+```
+
+The sandbox is persistent, so installed apps and their data stay. To start
+again, run `sandbox exec android -- android-up --wait`. It resumes the sandbox,
+boots Android in about 6 seconds, and prints a new viewer link. The `--url`
+flag is needed only the first time.
 
 ## CLI Quick Reference
 
