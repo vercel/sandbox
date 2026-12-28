@@ -39,7 +39,7 @@ export function isEnvironmentToken(token: string): boolean {
 export const token = cmd.option({
   long: "token",
   description:
-    "A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a log in process.",
+    "A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a login process.",
   type: {
     ...cmd.string,
     displayName: "pat_or_oidc",

@@ -55,7 +55,7 @@ export interface BaseCreateSandboxParams {
   /**
    * The source of the sandbox.
    *
-   * Omit this parameter start a sandbox without a source.
+   * Omit this parameter to start a sandbox without a source.
    *
    * For git sources:
    * - `depth`: Creates shallow clones with limited commit history (minimum: 1)
@@ -450,7 +450,7 @@ export interface SerializedSandbox {
 // ============================================================================
 
 /**
- * A Sandbox is a persistent, isolated Linux MicroVMs to run commands in.
+ * A Sandbox is a persistent, isolated Linux MicroVM to run commands in.
  * Use {@link Sandbox.create} or {@link Sandbox.get} to construct.
  * @hideconstructor
  */
@@ -764,7 +764,7 @@ export class Sandbox implements ExecutionContext {
   }
 
   /**
-   * Allow to get a list of sandboxes for a team narrowed to the given params.
+   * Gets a list of sandboxes for a team, narrowed to the given params.
    * It returns both the sandboxes and the pagination metadata to allow getting
    * the next page of results.
    *
@@ -868,7 +868,7 @@ export class Sandbox implements ExecutionContext {
    * const sandbox = await Sandbox.create();
    *
    * @example
-   * <caption>Create a sandbox and drop it in the end of the block</caption>
+   * <caption>Create a sandbox and drop it at the end of the block</caption>
    * async function fn() {
    *   await using const sandbox = await Sandbox.create();
    *   // Sandbox automatically stopped at the end of the lexical scope
@@ -1298,11 +1298,12 @@ export class Sandbox implements ExecutionContext {
   }
 
   /**
-   * Internal helper to start a command in the sandbox.
+   * Get a previously run command by its ID.
    *
-   * @param params - Command execution parameters.
-   * @returns A {@link Command} or {@link CommandFinished}, depending on `detached`.
-   * @internal
+   * @param cmdId - ID of the command to retrieve
+   * @param opts - Optional parameters.
+   * @param opts.signal - An AbortSignal to cancel the operation.
+   * @returns A {@link Command} instance representing the command
    */
   async getCommand(
     cmdId: string,
@@ -2063,7 +2064,7 @@ export class Sandbox implements ExecutionContext {
 }
 
 /**
- * A {@link Sandbox} that can automatically be disposed using a `await using` statement.
+ * A {@link Sandbox} that can automatically be disposed using an `await using` statement.
  *
  * @example
  * {

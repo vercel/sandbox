@@ -47,7 +47,7 @@ export class APIError<ErrorData = unknown> extends Error {
 }
 
 /**
- * Error thrown when a stream error is received streaming.
+ * Error thrown when a stream error is received while streaming.
  * This typically occurs when the sandbox is stopped while streaming.
  */
 export class StreamError extends Error {

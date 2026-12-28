@@ -102,7 +102,7 @@ describe("normalizePath", () => {
     }).toThrow("cwd dir must be absolute");
   });
 
-  it("validates the cwd", () => {
+  it("validates the extractDir", () => {
     expect(() => {
       normalizePath({
         filePath: "doesn't matter",

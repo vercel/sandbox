@@ -48,14 +48,14 @@ describe("signInAndGetToken", () => {
     const printed = consoleError.mock.calls.map((x) => x.join(" ")).join("\n");
     expect(printed).toMatchInlineSnapshot(`
       "<yellow><dim>[vercel/sandbox]</dim> No VERCEL_OIDC_TOKEN environment variable found, initiating device authorization flow...
-      <dim>[vercel/sandbox]</dim> │  <bold>help:</bold> this flow only happens on development environment.
+      <dim>[vercel/sandbox]</dim> │  <bold>help:</bold> this flow only happens in a development environment.
       <dim>[vercel/sandbox]</dim> │  In production, make sure to set up a proper token, or set up Vercel OIDC [https://vercel.com/docs/oidc].</yellow>
       <blue><dim>[vercel/sandbox]</dim> ╰▶ To authenticate, visit: https://example.vercel.sh/device_code?code=user_code
       <dim>[vercel/sandbox]</dim>    or visit <italic>https://example.vercel.sh/device_code</italic> and type <bold>user_code</bold>
       <dim>[vercel/sandbox]</dim>    Press <bold><return></bold> to open in your browser</blue>
       <red><dim>[vercel/sandbox]</dim> <bold>error:</bold> Authentication failed: Authentication flow timed out after 100 milliseconds.
       <dim>[vercel/sandbox]</dim> │  Make sure to provide a token to avoid prompting an interactive flow.
-      <dim>[vercel/sandbox]</dim> ╰▶ <bold>help:</bold> Link your project with <italic><dim>\`</dim>npx vercel link<dim>\`</dim></italic> to refresh OIDC token automatically.</red>"
+      <dim>[vercel/sandbox]</dim> ╰▶ <bold>help:</bold> Link your project with <italic><dim>\`</dim>npx vercel link<dim>\`</dim></italic> to refresh the OIDC token automatically.</red>"
     `);
   });
 });

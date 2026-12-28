@@ -70,7 +70,7 @@ export async function generateCredentials(opts: {
   let auth = getAuth();
   if (!auth?.token) {
     const timeout: ms.StringValue = process.env.VERCEL_URL
-      ? /* when deployed to vercel we don't want to have a long timeout */ "1 minute"
+      ? /* when deployed to Vercel we don't want to have a long timeout */ "1 minute"
       : "5 minutes";
     auth = await signInAndGetToken({ OAuth, pollForToken, getAuth }, timeout);
   }
@@ -133,7 +133,7 @@ export async function signInAndGetToken(
 ) {
   Log.write("warn", [
     `No VERCEL_OIDC_TOKEN environment variable found, initiating device authorization flow...`,
-    `│  ${pico.bold("help:")} this flow only happens on development environment.`,
+    `│  ${pico.bold("help:")} this flow only happens in a development environment.`,
     `│  In production, make sure to set up a proper token, or set up Vercel OIDC [https://vercel.com/docs/oidc].`,
   ]);
   const oauth = await auth.OAuth();
@@ -152,7 +152,7 @@ export async function signInAndGetToken(
     const message = [
       `Authentication flow timed out after ${timeout}.`,
       `│  Make sure to provide a token to avoid prompting an interactive flow.`,
-      `╰▶ ${pico.bold("help:")} Link your project with ${Log.code("npx vercel link")} to refresh OIDC token automatically.`,
+      `╰▶ ${pico.bold("help:")} Link your project with ${Log.code("npx vercel link")} to refresh the OIDC token automatically.`,
     ].join("\n");
     error = new Error(message);
     // Note: generator.return() initiates cooperative cancellation. The generator's

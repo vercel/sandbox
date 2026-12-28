@@ -87,7 +87,7 @@ Options:
 
 Auth & Scope:
 
-    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a log in process. [optional]
+    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a login process. [optional]
     --project <my-project>  The project name or ID to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_PROJECT_ID with VERCEL_TOKEN. [optional]
     --scope <my-team>       The scope/team to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_ORG_ID with VERCEL_TOKEN. [alias: --team] [optional]
 ```
@@ -176,7 +176,7 @@ Flags:
 
 Auth & Scope:
 
-    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a log in process. [optional]
+    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a login process. [optional]
     --project <my-project>  The project name or ID to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_PROJECT_ID with VERCEL_TOKEN. [optional]
     --scope <my-team>       The scope/team to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_ORG_ID with VERCEL_TOKEN. [alias: --team] [optional]
 
@@ -262,7 +262,7 @@ Flags:
 
 Auth & Scope:
 
-    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a log in process. [optional]
+    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a login process. [optional]
     --project <my-project>  The project name or ID to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_PROJECT_ID with VERCEL_TOKEN. [optional]
     --scope <my-team>       The scope/team to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_ORG_ID with VERCEL_TOKEN. [alias: --team] [optional]
 
@@ -280,7 +280,7 @@ Examples:
 
   $ sandbox create --network-id your_network_id_here
 
-– Create and connect to a sandbox without a network access
+– Create and connect to a sandbox without network access
 
   $ sandbox run --network-policy=none --connect
 
@@ -377,7 +377,7 @@ Flags:
 
 Auth & Scope:
 
-    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a log in process. [optional]
+    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a login process. [optional]
     --project <my-project>  The project name or ID to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_PROJECT_ID with VERCEL_TOKEN. [optional]
     --scope <my-team>       The scope/team to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_ORG_ID with VERCEL_TOKEN. [alias: --team] [optional]
 ```
@@ -445,7 +445,7 @@ Flags:
 
 Auth & Scope:
 
-    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a log in process. [optional]
+    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a login process. [optional]
     --project <my-project>  The project name or ID to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_PROJECT_ID with VERCEL_TOKEN. [optional]
     --scope <my-team>       The scope/team to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_ORG_ID with VERCEL_TOKEN. [alias: --team] [optional]
 
@@ -494,7 +494,7 @@ Options:
 
 Auth & Scope:
 
-    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a log in process. [optional]
+    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a login process. [optional]
     --project <my-project>  The project name or ID to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_PROJECT_ID with VERCEL_TOKEN. [optional]
     --scope <my-team>       The scope/team to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_ORG_ID with VERCEL_TOKEN. [alias: --team] [optional]
 ```
@@ -515,7 +515,7 @@ Arguments:
 
 Auth & Scope:
 
-    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a log in process. [optional]
+    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a login process. [optional]
     --project <my-project>  The project name or ID to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_PROJECT_ID with VERCEL_TOKEN. [optional]
     --scope <my-team>       The scope/team to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_ORG_ID with VERCEL_TOKEN. [alias: --team] [optional]
 
@@ -540,7 +540,7 @@ Arguments:
 
 Auth & Scope:
 
-    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a log in process. [optional]
+    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a login process. [optional]
     --project <my-project>  The project name or ID to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_PROJECT_ID with VERCEL_TOKEN. [optional]
     --scope <my-team>       The scope/team to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_ORG_ID with VERCEL_TOKEN. [alias: --team] [optional]
 
@@ -591,7 +591,7 @@ Arguments:
 
 Auth & Scope:
 
-    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a log in process. [optional]
+    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a login process. [optional]
     --project <my-project>  The project name or ID to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_PROJECT_ID with VERCEL_TOKEN. [optional]
     --scope <my-team>       The scope/team to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_ORG_ID with VERCEL_TOKEN. [alias: --team] [optional]
 
@@ -616,7 +616,7 @@ Arguments:
 
 Auth & Scope:
 
-    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a log in process. [optional]
+    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a login process. [optional]
     --project <my-project>  The project name or ID to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_PROJECT_ID with VERCEL_TOKEN. [optional]
     --scope <my-team>       The scope/team to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_ORG_ID with VERCEL_TOKEN. [alias: --team] [optional]
 
@@ -641,7 +641,7 @@ Arguments:
 
 Auth & Scope:
 
-    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a log in process. [optional]
+    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a login process. [optional]
     --project <my-project>  The project name or ID to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_PROJECT_ID with VERCEL_TOKEN. [optional]
     --scope <my-team>       The scope/team to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_ORG_ID with VERCEL_TOKEN. [alias: --team] [optional]
 
@@ -666,7 +666,7 @@ Arguments:
 
 Auth & Scope:
 
-    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a log in process. [optional]
+    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a login process. [optional]
     --project <my-project>  The project name or ID to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_PROJECT_ID with VERCEL_TOKEN. [optional]
     --scope <my-team>       The scope/team to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_ORG_ID with VERCEL_TOKEN. [alias: --team] [optional]
 
@@ -695,7 +695,7 @@ Arguments:
 
 Auth & Scope:
 
-    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a log in process. [optional]
+    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a login process. [optional]
     --project <my-project>  The project name or ID to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_PROJECT_ID with VERCEL_TOKEN. [optional]
     --scope <my-team>       The scope/team to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_ORG_ID with VERCEL_TOKEN. [alias: --team] [optional]
 
@@ -720,7 +720,7 @@ Arguments:
 
 Auth & Scope:
 
-    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a log in process. [optional]
+    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a login process. [optional]
     --project <my-project>  The project name or ID to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_PROJECT_ID with VERCEL_TOKEN. [optional]
     --scope <my-team>       The scope/team to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_ORG_ID with VERCEL_TOKEN. [alias: --team] [optional]
 
@@ -745,7 +745,7 @@ Arguments:
 
 Auth & Scope:
 
-    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a log in process. [optional]
+    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a login process. [optional]
     --project <my-project>  The project name or ID to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_PROJECT_ID with VERCEL_TOKEN. [optional]
     --scope <my-team>       The scope/team to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_ORG_ID with VERCEL_TOKEN. [alias: --team] [optional]
 
@@ -774,7 +774,7 @@ Arguments:
 
 Auth & Scope:
 
-    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a log in process. [optional]
+    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a login process. [optional]
     --project <my-project>  The project name or ID to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_PROJECT_ID with VERCEL_TOKEN. [optional]
     --scope <my-team>       The scope/team to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_ORG_ID with VERCEL_TOKEN. [alias: --team] [optional]
 
@@ -814,7 +814,7 @@ Arguments:
 
 Auth & Scope:
 
-    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a log in process. [optional]
+    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a login process. [optional]
     --project <my-project>  The project name or ID to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_PROJECT_ID with VERCEL_TOKEN. [optional]
     --scope <my-team>       The scope/team to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_ORG_ID with VERCEL_TOKEN. [alias: --team] [optional]
 
@@ -853,7 +853,7 @@ Flags:
 
 Auth & Scope:
 
-    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a log in process. [optional]
+    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a login process. [optional]
     --project <my-project>  The project name or ID to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_PROJECT_ID with VERCEL_TOKEN. [optional]
     --scope <my-team>       The scope/team to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_ORG_ID with VERCEL_TOKEN. [alias: --team] [optional]
 ```
@@ -890,7 +890,7 @@ Arguments:
 
 Auth & Scope:
 
-    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a log in process. [optional]
+    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a login process. [optional]
     --project <my-project>  The project name or ID to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_PROJECT_ID with VERCEL_TOKEN. [optional]
     --scope <my-team>       The scope/team to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_ORG_ID with VERCEL_TOKEN. [alias: --team] [optional]
 
@@ -916,7 +916,7 @@ Arguments:
 
 Auth & Scope:
 
-    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a log in process. [optional]
+    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a login process. [optional]
     --project <my-project>  The project name or ID to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_PROJECT_ID with VERCEL_TOKEN. [optional]
     --scope <my-team>       The scope/team to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_ORG_ID with VERCEL_TOKEN. [alias: --team] [optional]
 
@@ -942,7 +942,7 @@ Arguments:
 
 Auth & Scope:
 
-    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a log in process. [optional]
+    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a login process. [optional]
     --project <my-project>  The project name or ID to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_PROJECT_ID with VERCEL_TOKEN. [optional]
     --scope <my-team>       The scope/team to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_ORG_ID with VERCEL_TOKEN. [alias: --team] [optional]
 
@@ -962,8 +962,8 @@ Copy files between your local filesystem and a remote sandbox
 
 Arguments:
 
-    <src>  The source file to copy from local file system, or a sandbox_name:path from a remote sandbox
-    <dst>  The destination file to copy to local file system, or a sandbox_name:path to a remote sandbox
+    <src>  The source file to copy from the local file system, or a sandbox_name:path from a remote sandbox
+    <dst>  The destination file to copy to the local file system, or a sandbox_name:path to a remote sandbox
 
 Flags:
 
@@ -972,7 +972,7 @@ Flags:
 
 Auth & Scope:
 
-    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a log in process. [optional]
+    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a login process. [optional]
     --project <my-project>  The project name or ID to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_PROJECT_ID with VERCEL_TOKEN. [optional]
     --scope <my-team>       The scope/team to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_ORG_ID with VERCEL_TOKEN. [alias: --team] [optional]
 ```
@@ -993,7 +993,7 @@ Arguments:
 
 Auth & Scope:
 
-    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a log in process. [optional]
+    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a login process. [optional]
     --project <my-project>  The project name or ID to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_PROJECT_ID with VERCEL_TOKEN. [optional]
     --scope <my-team>       The scope/team to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_ORG_ID with VERCEL_TOKEN. [alias: --team] [optional]
 
@@ -1022,7 +1022,7 @@ Options:
 
 Auth & Scope:
 
-    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a log in process. [optional]
+    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a login process. [optional]
     --project <my-project>  The project name or ID to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_PROJECT_ID with VERCEL_TOKEN. [optional]
     --scope <my-team>       The scope/team to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_ORG_ID with VERCEL_TOKEN. [alias: --team] [optional]
 
@@ -1069,7 +1069,7 @@ Options:
 
 Auth & Scope:
 
-    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a log in process. [optional]
+    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a login process. [optional]
     --project <my-project>  The project name or ID to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_PROJECT_ID with VERCEL_TOKEN. [optional]
     --scope <my-team>       The scope/team to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_ORG_ID with VERCEL_TOKEN. [alias: --team] [optional]
 ```
@@ -1099,7 +1099,7 @@ Arguments:
 
 Auth & Scope:
 
-    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a log in process. [optional]
+    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a login process. [optional]
     --project <my-project>  The project name or ID to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_PROJECT_ID with VERCEL_TOKEN. [optional]
     --scope <my-team>       The scope/team to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_ORG_ID with VERCEL_TOKEN. [alias: --team] [optional]
 ```
@@ -1158,7 +1158,7 @@ Options:
 
 Auth & Scope:
 
-    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a log in process. [optional]
+    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a login process. [optional]
     --project <my-project>  The project name or ID to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_PROJECT_ID with VERCEL_TOKEN. [optional]
     --scope <my-team>       The scope/team to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_ORG_ID with VERCEL_TOKEN. [alias: --team] [optional]
 
@@ -1183,7 +1183,7 @@ Arguments:
 
 Auth & Scope:
 
-    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a log in process. [optional]
+    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a login process. [optional]
     --project <my-project>  The project name or ID to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_PROJECT_ID with VERCEL_TOKEN. [optional]
     --scope <my-team>       The scope/team to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_ORG_ID with VERCEL_TOKEN. [alias: --team] [optional]
 
@@ -1266,7 +1266,7 @@ Options:
 
 Auth & Scope:
 
-    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a log in process. [optional]
+    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a login process. [optional]
     --project <my-project>  The project name or ID to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_PROJECT_ID with VERCEL_TOKEN. [optional]
     --scope <my-team>       The scope/team to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_ORG_ID with VERCEL_TOKEN. [alias: --team] [optional]
 
@@ -1301,7 +1301,7 @@ Arguments:
 
 Auth & Scope:
 
-    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a log in process. [optional]
+    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a login process. [optional]
     --project <my-project>  The project name or ID to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_PROJECT_ID with VERCEL_TOKEN. [optional]
     --scope <my-team>       The scope/team to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_ORG_ID with VERCEL_TOKEN. [alias: --team] [optional]
 
@@ -1326,7 +1326,7 @@ Arguments:
 
 Auth & Scope:
 
-    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a log in process. [optional]
+    --token <pat_or_oidc>   A Vercel authentication token. If not provided, will use `VERCEL_AUTH_TOKEN` or `VERCEL_OIDC_TOKEN`, then the token stored in your system, then `VERCEL_TOKEN`, or will start a login process. [optional]
     --project <my-project>  The project name or ID to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_PROJECT_ID with VERCEL_TOKEN. [optional]
     --scope <my-team>       The scope/team to associate with the command. Can be inferred from VERCEL_OIDC_TOKEN, or read from VERCEL_ORG_ID with VERCEL_TOKEN. [alias: --team] [optional]
 

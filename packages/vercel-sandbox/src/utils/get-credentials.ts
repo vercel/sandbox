@@ -15,18 +15,18 @@ export interface Credentials {
    */
   token: string;
   /**
-   * The ID of the project to associate Sandbox operations.
+   * The ID of the project to associate Sandbox operations with.
    */
   projectId: string;
   /**
-   * The ID of the team to associate Sandbox operations.
+   * The ID of the team to associate Sandbox operations with.
    */
   teamId: string;
 }
 
 /**
  * Error thrown when OIDC context is not available in local development,
- * therefore we should guide how to ensure it is set up by linking a project
+ * therefore we should guide the user on how to set it up by linking a project
  */
 export class LocalOidcContextError extends Error {
   name = "LocalOidcContextError";
@@ -44,7 +44,7 @@ export class LocalOidcContextError extends Error {
 
 /**
  * Error thrown when OIDC context is not available in Vercel environment,
- * therefore we should guide how to set it up.
+ * therefore we should guide the user on how to set it up.
  */
 export class VercelOidcContextError extends Error {
   name = "VercelOidcContextError";
@@ -109,7 +109,7 @@ async function getVercelToken(opts: {
 }
 
 /**
- * Allow to get credentials to access the Vercel API. Credentials can be
+ * Gets credentials to access the Vercel API. Credentials can be
  * provided in three different ways:
  *
  * 1. By passing an object with the `teamId`, `token`, and `projectId` properties.

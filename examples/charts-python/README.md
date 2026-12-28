@@ -15,7 +15,7 @@ This example demonstrates how to use Vercel's AI Gateway with OpenAI GPT-4 to ge
 1. Navigate to the example directory:
 
    ```bash
-   cd examples/ai-gateway-charts
+   cd examples/charts-python
    ```
 
 2. Install dependencies:

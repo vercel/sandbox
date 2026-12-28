@@ -74,7 +74,7 @@ export function withRetry<T extends RequestInit>(
           }
 
           /**
-           * If the response is a a retryable error, we throw in
+           * If the response is a retryable error, we throw in
            * order to retry.
            */
           if (response.status >= 500 && response.status < 600) {
@@ -93,7 +93,7 @@ export function withRetry<T extends RequestInit>(
           }
 
           /**
-           * If the signal was aborted meanwhile we were
+           * If the signal was aborted while we were
            * waiting, we bail from retrying.
            */
           if (opts.signal?.aborted) {
@@ -108,7 +108,7 @@ export function withRetry<T extends RequestInit>(
       }, retryOpts)) as Response;
     } catch (error) {
       /**
-       * The ResponseError is only intended for retries so in case we
+       * The APIError is only intended for retries so in case we
        * ran out of attempts we will respond with the last response
        * we obtained.
        */

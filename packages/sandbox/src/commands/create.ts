@@ -109,7 +109,7 @@ export const create = cmd.command({
       command: `sandbox create --network-id your_network_id_here`,
     },
     {
-      description: "Create and connect to a sandbox without a network access",
+      description: "Create and connect to a sandbox without network access",
       command: `sandbox run --network-policy=none --connect`,
     },
     {

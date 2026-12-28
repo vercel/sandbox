@@ -1271,7 +1271,7 @@ describe.skipIf(process.env.RUN_INTEGRATION_TESTS !== "1")("Sandbox", () => {
     await sandbox.delete();
   }, 30_000);
 
-  it("allows to write files and then read them as a stream", async () => {
+  it("allows writing files and then reading them as a stream", async () => {
     await sandbox.writeFiles([
       { path: "hello1.txt", content: Buffer.from("Hello 1") },
       { path: "hello2.txt", content: Buffer.from("Hello 2") },
@@ -1283,7 +1283,7 @@ describe.skipIf(process.env.RUN_INTEGRATION_TESTS !== "1")("Sandbox", () => {
     expect((await consumeReadable(content2!)).toString()).toBe("Hello 2");
   });
 
-  it("allows to write files and then read them to a buffer", async () => {
+  it("allows writing files and then reading them to a buffer", async () => {
     await sandbox.writeFiles([
       { path: "hello1.txt", content: Buffer.from("Hello 1") },
       { path: "hello2.txt", content: Buffer.from("Hello 2") },

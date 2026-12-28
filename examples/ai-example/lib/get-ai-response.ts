@@ -7,7 +7,7 @@ import { visit } from "unist-util-visit";
 import remarkParse from "remark-parse";
 
 const SYSTEM_PROMPT = `
-You are an AI asistant that buils web applications based on the user input. 
+You are an AI assistant that builds web applications based on the user input. 
 You must include configuration files, package.json, etc.
 Everything needed to run the application should be included.
 Show the files using custom code blocks with the following format:

@@ -204,8 +204,8 @@ export function extractServerError(json: unknown) {
 }
 
 /**
- * Allows to read the response text and parse it as JSON casting to the given
- * type. If the response is not ok or cannot be parsed it will return error.
+ * Reads the response text and parses it as JSON, casting to the given
+ * type. If the response is not ok or cannot be parsed it will return an error.
  *
  * @param response Response to parse.
  * @param responseText Previously read response body, if available.
