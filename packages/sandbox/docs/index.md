@@ -1085,7 +1085,7 @@ Take a snapshot of the filesystem of a sandbox
 
 Flags:
 
-    --stop      Confirm that the sandbox will be stopped when snapshotting [optional]
+    --stop      Stop the sandbox after creating the snapshot [optional]
     --silent    Don't write snapshot ID to stdout [optional]
     --help, -h  show help [optional]
 

@@ -724,6 +724,53 @@ describe("auto-resume", () => {
       );
     },
   );
+
+  it("does not retry sandbox.snapshot on the same running session when a live snapshot is already in progress", async () => {
+    const runningSession: SessionMetaData = {
+      id: "sbx_123",
+      memory: 2048,
+      vcpus: 1,
+      region: "iad1",
+      timeout: 300_000,
+      status: "running",
+      requestedAt: 1,
+      createdAt: 1,
+      cwd: "/",
+      updatedAt: 2,
+    };
+    const conflict = new APIError(new Response(null, { status: 422 }), {
+      json: { error: { code: "sandbox_snapshotting" } },
+    });
+    const createSnapshotMock = vi.fn().mockRejectedValueOnce(conflict);
+    const getSandboxMock = vi.fn(async () => ({
+      json: {
+        sandbox: {
+          ...makeSandboxMetadata(),
+          currentSessionId: runningSession.id,
+          status: "running" as const,
+        },
+        session: runningSession,
+        routes: [],
+        resumed: false,
+      },
+    }));
+    const sandbox = new Sandbox({
+      client: {
+        getSandbox: getSandboxMock,
+        createSnapshot: createSnapshotMock,
+      } as unknown as APIClient,
+      routes: [],
+      sandbox: { ...makeSandboxMetadata(), status: "running" },
+      session: runningSession,
+      projectId: "test-project",
+    });
+
+    await expect(sandbox.snapshot({ stop: false })).rejects.toBe(conflict);
+    expect(createSnapshotMock).toHaveBeenCalledTimes(1);
+    expect(createSnapshotMock).toHaveBeenCalledWith(
+      expect.objectContaining({ sessionId: "sbx_123", stop: false }),
+    );
+  });
 });
 
 describe("runCommand timeoutMs", () => {

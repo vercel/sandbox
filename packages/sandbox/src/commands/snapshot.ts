@@ -12,7 +12,7 @@ import ms from "ms";
 export const args = {
   stop: cmd.flag({
     long: "stop",
-    description: "Confirm that the sandbox will be stopped when snapshotting",
+    description: "Stop the sandbox after creating the snapshot",
   }),
   silent: cmd.flag({
     long: "silent",
@@ -39,17 +39,6 @@ export const snapshot = cmd.command({
     silent,
     expiration,
   }) {
-    if (!stop) {
-      console.error(
-        [
-          "Snapshotting will stop the current session of this sandbox.",
-          `${chalk.bold("hint:")} Confirm with --stop to continue.`,
-        ].join("\n"),
-      );
-      process.exitCode = 1;
-      return;
-    }
-
     const sandbox =
       typeof sandboxName !== "string"
         ? sandboxName
@@ -76,6 +65,7 @@ export const snapshot = cmd.command({
     const spinner = silent ? undefined : ora("Creating snapshot...").start();
     const snapshot = await sandbox.snapshot({
       expiration: expiration === undefined ? undefined : ms(expiration),
+      stop,
     });
     spinner?.succeed(`Snapshot ${snapshot.snapshotId} created.`);
   },

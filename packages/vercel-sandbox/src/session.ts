@@ -875,18 +875,23 @@ export class Session implements ExecutionContext {
   }
 
   /**
-   * Create a snapshot from this currently running session. New sandboxes can
+   * Create a snapshot of this running session's filesystem. New sandboxes can
    * then be created from this snapshot using {@link Sandbox.create}.
    *
-   * Note: this session will be stopped as part of the snapshot creation process.
+   * By default (`stop: true`), this session is stopped as part of the snapshot
+   * creation process. Pass `stop: false` to keep the session running while its
+   * filesystem is captured; writes pause briefly while the disk is copied, and
+   * later writes are not included in the snapshot.
    *
    * @param opts - Optional parameters.
    * @param opts.expiration - Optional expiration time in milliseconds. Use 0 for no expiration at all.
+   * @param opts.stop - Whether to stop this session once the snapshot is created. Defaults to `true`. Pass `false` to leave the session running.
    * @param opts.signal - An AbortSignal to cancel the operation.
    * @returns A promise that resolves to the Snapshot instance
    */
   async snapshot(opts?: {
     expiration?: number;
+    stop?: boolean;
     signal?: AbortSignal;
   }): Promise<Snapshot> {
     "use step";
@@ -894,6 +899,7 @@ export class Session implements ExecutionContext {
     const response = await client.createSnapshot({
       sessionId: this.session.id,
       expiration: opts?.expiration,
+      stop: opts?.stop,
       signal: opts?.signal,
     });
 

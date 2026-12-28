@@ -2003,6 +2003,34 @@ describe("APIClient", () => {
     let client: APIClient;
     let mockFetch: ReturnType<typeof vi.fn>;
 
+    const snapshotResponse = (status: "running" | "stopped" = "stopped") =>
+      new Response(
+        JSON.stringify({
+          session: {
+            id: "sbx_123",
+            memory: 2048,
+            vcpus: 1,
+            region: "iad1",
+            timeout: 300000,
+            status,
+            requestedAt: Date.now(),
+            createdAt: Date.now(),
+            cwd: "/",
+            updatedAt: Date.now(),
+          },
+          snapshot: {
+            id: "snap_123",
+            sourceSessionId: "sbx_123",
+            region: "iad1",
+            status: "created",
+            sizeBytes: 1024,
+            createdAt: Date.now(),
+            updatedAt: Date.now(),
+          },
+        }),
+        { headers: { "content-type": "application/json" } },
+      );
+
     beforeEach(() => {
       mockFetch = vi.fn();
       client = new APIClient({
@@ -2012,35 +2040,16 @@ describe("APIClient", () => {
       });
     });
 
+    it("omits the request body when neither expiration nor stop is provided", async () => {
+      mockFetch.mockResolvedValue(snapshotResponse());
+
+      await client.createSnapshot({ sessionId: "sbx_123" });
+
+      expect(mockFetch.mock.calls[0]?.[1]?.body).toBeUndefined();
+    });
+
     it("sends zero expiration for no expiration", async () => {
-      mockFetch.mockResolvedValue(
-        new Response(
-          JSON.stringify({
-            session: {
-              id: "sbx_123",
-              memory: 2048,
-              vcpus: 1,
-              region: "iad1",
-              timeout: 300000,
-              status: "running",
-              requestedAt: Date.now(),
-              createdAt: Date.now(),
-              cwd: "/",
-              updatedAt: Date.now(),
-            },
-            snapshot: {
-              id: "snap_123",
-              sourceSessionId: "sbx_123",
-              region: "iad1",
-              status: "created",
-              sizeBytes: 1024,
-              createdAt: Date.now(),
-              updatedAt: Date.now(),
-            },
-          }),
-          { headers: { "content-type": "application/json" } },
-        ),
-      );
+      mockFetch.mockResolvedValue(snapshotResponse());
 
       await client.createSnapshot({
         sessionId: "sbx_123",
@@ -2049,6 +2058,31 @@ describe("APIClient", () => {
 
       expect(mockFetch.mock.calls[0]?.[1]?.body).toBe(
         JSON.stringify({ expiration: 0 }),
+      );
+    });
+
+    it("sends stop in the request body with or without expiration", async () => {
+      mockFetch
+        .mockResolvedValueOnce(snapshotResponse("running"))
+        .mockResolvedValueOnce(snapshotResponse("running"))
+        .mockResolvedValueOnce(snapshotResponse("stopped"));
+
+      await client.createSnapshot({ sessionId: "sbx_123", stop: false });
+      await client.createSnapshot({
+        sessionId: "sbx_123",
+        expiration: 0,
+        stop: false,
+      });
+      await client.createSnapshot({ sessionId: "sbx_123", stop: true });
+
+      expect(mockFetch.mock.calls[0]?.[1]?.body).toBe(
+        JSON.stringify({ stop: false }),
+      );
+      expect(mockFetch.mock.calls[1]?.[1]?.body).toBe(
+        JSON.stringify({ expiration: 0, stop: false }),
+      );
+      expect(mockFetch.mock.calls[2]?.[1]?.body).toBe(
+        JSON.stringify({ stop: true }),
       );
     });
   });
