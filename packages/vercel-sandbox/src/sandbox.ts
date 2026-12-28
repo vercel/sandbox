@@ -1298,7 +1298,8 @@ export class Sandbox implements ExecutionContext {
   }
 
   /**
-   * Get a previously run command by its ID.
+   * Get a previously run command by its ID from the current session,
+   * resuming the sandbox if needed.
    *
    * @param cmdId - ID of the command to retrieve
    * @param opts - Optional parameters.
