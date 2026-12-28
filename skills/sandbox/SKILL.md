@@ -1257,6 +1257,7 @@ const sandbox = await Sandbox.getOrCreate({
   ports: [8080],
   resources: { vcpus: 4 },
   timeout: 30 * 60 * 1000,
+  resume: true,
 });
 
 const up = await sandbox.runCommand("android-up", [
