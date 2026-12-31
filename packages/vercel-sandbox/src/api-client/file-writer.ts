@@ -49,7 +49,7 @@ interface FileStream {
 }
 
 /**
- * Allows to create a Readable stream with methods to write files
+ * Creates a Readable stream with methods to write files
  * to it and to finish it. Files written are compressed together
  * and gzipped in the stream.
  */
@@ -125,7 +125,7 @@ export class FileWriter {
   }
 
   /**
-   * Allows to add a file to the stream. Size is required to write
+   * Adds a file to the stream. Size is required to write
    * the tarball header so when content is a stream it must be
    * provided.
    *
@@ -151,7 +151,7 @@ export class FileWriter {
   }
 
   /**
-   * Allows to finish the stream returning a Promise that will
+   * Finishes the stream, returning a Promise that will
    * resolve once the readable is effectively closed or
    * errored.
    */

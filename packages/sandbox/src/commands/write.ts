@@ -33,11 +33,11 @@ export const write = cmd.command({
   examples: [
     {
       description: "Write a file from a heredoc",
-      command: `sandbox write my-sandbox /vercel/sandbox/hello.js <<'EOF'\nconsole.log("hello");\nEOF`,
+      command: `sandbox write my-sandbox /vercel/hello.js <<'EOF'\nconsole.log("hello");\nEOF`,
     },
     {
       description: "Upload a local file",
-      command: `sandbox write my-sandbox /vercel/sandbox/app.js < ./app.js`,
+      command: `sandbox write my-sandbox /vercel/app.js < ./app.js`,
     },
   ],
   async handler({ sandbox: name, path, mode, scope }) {

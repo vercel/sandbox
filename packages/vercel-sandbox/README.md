@@ -44,7 +44,7 @@ Install the Sandbox Skill:
 npx skills add vercel/sandbox
 ```
 
-Create a `index.mts` file:
+Create an `index.mts` file:
 
 ```ts
 import { Sandbox } from "@vercel/sandbox";

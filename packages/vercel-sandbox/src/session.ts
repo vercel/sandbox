@@ -721,7 +721,7 @@ export class Session implements ExecutionContext {
 
   /**
    * Write files to the filesystem of this session.
-   * Defaults to writing to /vercel/sandbox unless an absolute path is specified.
+   * Defaults to writing to the working directory ({@link Session.cwd}) unless an absolute path is specified.
    * Writes files using the sandbox's default user.
    *
    * @param files - Files with a sandbox path, content or a local regular file path, and optional permissions.

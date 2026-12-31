@@ -88,7 +88,7 @@ export async function startInteractiveShell(options: {
   try {
     // Wait for the websocket server to be ready
     // to accept traffic. This is important for
-    // cross region connections because the sevrer
+    // cross region connections because the server
     // will have been instructed to start, but may not
     // be fully ready to accept connections yet.
     const { hostname } = new URL(url);

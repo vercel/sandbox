@@ -163,7 +163,7 @@ echo "Process completed normally"
   await sandbox.update({ resources: { vcpus: 2 }});
 
   // 12. Resume the sandbox from where you left off
-  console.log('Resuming the sandbox with 2 vCPU');
+  console.log('Resuming the sandbox with 2 vCPUs');
   const resumedSandbox = await Sandbox.get({ name: sandbox.name });
   const treeResultAfterResume = await resumedSandbox.runCommand('find', ['test', '-type', 'f']);
   console.log('Created files (after resuming the sandbox):');

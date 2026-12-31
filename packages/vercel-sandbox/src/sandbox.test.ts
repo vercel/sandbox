@@ -12,9 +12,11 @@ import type {
   SandboxMetaData,
   SessionMetaData,
 } from "./api-client/index.js";
+import { randomUUID } from "crypto";
 import { mkdtemp, readFile, rm } from "fs/promises";
 import { tmpdir } from "os";
 import { join, resolve } from "path";
+import { inspect } from "util";
 import ms from "ms";
 
 describe("downloadFile validation", () => {
@@ -871,6 +873,69 @@ describe("Sandbox.getOrCreate", () => {
   });
 });
 
+describe("Sandbox.get", () => {
+  const CREDENTIALS = {
+    teamId: "team_123",
+    projectId: "proj_123",
+  };
+
+  const jsonResponse = (status: number, body: unknown) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { "content-type": "application/json" },
+    });
+
+  it("rejects with the API's error code and HTTP status", async () => {
+    const code = `code_${randomUUID()}`;
+    const mockFetch = vi.fn<typeof fetch>(async () =>
+      jsonResponse(404, { error: { code, message: "not found" } }),
+    );
+
+    await expect(
+      Sandbox.get({
+        ...CREDENTIALS,
+        token: "test-token",
+        name: "my-sandbox",
+        fetch: mockFetch,
+      }),
+    ).rejects.toMatchObject({ name: "APIError", code, status: 404 });
+  });
+
+  it("keeps the API token out of a logged sandbox and session", async () => {
+    const token = randomUUID();
+    const mockFetch = vi.fn<typeof fetch>(async () =>
+      jsonResponse(200, {
+        sandbox: makeSandboxMetadata(),
+        session: {
+          id: "sbx_123",
+          memory: 2048,
+          vcpus: 1,
+          region: "iad1",
+          runtime: "node24",
+          timeout: 300_000,
+          status: "running",
+          requestedAt: 1,
+          createdAt: 1,
+          cwd: "/",
+          updatedAt: 1,
+        },
+        routes: [],
+      }),
+    );
+
+    const sandbox = await Sandbox.get({
+      ...CREDENTIALS,
+      token,
+      name: "my-sandbox",
+      fetch: mockFetch,
+    });
+
+    expect(
+      inspect([sandbox, sandbox.currentSession()], { depth: Infinity }),
+    ).not.toContain(token);
+  });
+});
+
 function makeMountDrive() {
   return new Drive({
     drive: {
@@ -1206,7 +1271,7 @@ describe.skipIf(process.env.RUN_INTEGRATION_TESTS !== "1")("Sandbox", () => {
     await sandbox.delete();
   }, 30_000);
 
-  it("allows to write files and then read them as a stream", async () => {
+  it("allows writing files and then reading them as a stream", async () => {
     await sandbox.writeFiles([
       { path: "hello1.txt", content: Buffer.from("Hello 1") },
       { path: "hello2.txt", content: Buffer.from("Hello 2") },
@@ -1218,7 +1283,7 @@ describe.skipIf(process.env.RUN_INTEGRATION_TESTS !== "1")("Sandbox", () => {
     expect((await consumeReadable(content2!)).toString()).toBe("Hello 2");
   });
 
-  it("allows to write files and then read them to a buffer", async () => {
+  it("allows writing files and then reading them to a buffer", async () => {
     await sandbox.writeFiles([
       { path: "hello1.txt", content: Buffer.from("Hello 1") },
       { path: "hello2.txt", content: Buffer.from("Hello 2") },

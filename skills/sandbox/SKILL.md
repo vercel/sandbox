@@ -147,7 +147,7 @@ const sandbox = await Sandbox.get({
 });
 ```
 
-`onResume` also fires when a SDK call (e.g. `runCommand`, `writeFiles`)
+`onResume` also fires when an SDK call (e.g. `runCommand`, `writeFiles`)
 auto-resumes a stopped sandbox.
 
 ### With Git Source
@@ -796,7 +796,7 @@ await sandbox.update({
   persistent: false,
   snapshotExpiration: ms("14d"),
   keepLastSnapshots: { count: 1 },
-  currentSnapshotId: "snap_xyz", // Rollback to a previous snapshot
+  currentSnapshotId: "snap_xyz", // Roll back to a previous snapshot
   region: "sfo1", // Applies to the next session
   failoverRegions: ["cle1"], // Replaces the list; pass [] to remove them
 });

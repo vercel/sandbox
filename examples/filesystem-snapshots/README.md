@@ -33,5 +33,5 @@ Demonstrates how to create and manage filesystem snapshots within a sandbox envi
 ## What This Example Shows
 
 - How to create new filesystem snapshots from a sandbox
-- How to listing existing snapshots
+- How to list existing snapshots
 - How to create a new sandbox from an existing snapshot

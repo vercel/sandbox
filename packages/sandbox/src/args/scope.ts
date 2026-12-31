@@ -60,7 +60,7 @@ const team: typeof scopeParser = {
 };
 
 /**
- * Combining multiple argument parsing into a single "scope" argument
+ * Combines multiple argument parsers into a single "scope" argument
  * that includes token, project, and team.
  * If project or team are not provided, they will be inferred.
  */

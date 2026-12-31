@@ -55,7 +55,7 @@ export interface BaseCreateSandboxParams {
   /**
    * The source of the sandbox.
    *
-   * Omit this parameter start a sandbox without a source.
+   * Omit this parameter to start a sandbox without a source.
    *
    * For git sources:
    * - `depth`: Creates shallow clones with limited commit history (minimum: 1)
@@ -450,7 +450,7 @@ export interface SerializedSandbox {
 // ============================================================================
 
 /**
- * A Sandbox is a persistent, isolated Linux MicroVMs to run commands in.
+ * A Sandbox is a persistent, isolated Linux MicroVM to run commands in.
  * Use {@link Sandbox.create} or {@link Sandbox.get} to construct.
  * @hideconstructor
  */
@@ -643,8 +643,7 @@ export class Sandbox implements ExecutionContext {
   }
 
   /**
-   * The default working directory of the current session (e.g.
-   * `/vercel/sandbox`).
+   * The default working directory of the current session (e.g. `/vercel`).
    */
   public get cwd(): string {
     return this.currentSession().cwd;
@@ -765,14 +764,14 @@ export class Sandbox implements ExecutionContext {
   }
 
   /**
-   * Allow to get a list of sandboxes for a team narrowed to the given params.
+   * Gets a list of sandboxes for a team, narrowed to the given params.
    * It returns both the sandboxes and the pagination metadata to allow getting
    * the next page of results.
    *
    * The returned object is async-iterable to auto-paginate through all pages:
    *
    * ```ts
-   * const result = await Sandbox.list({ namePrefix: "ci-" });
+   * const result = await Sandbox.list({ namePrefix: "ci-", sortBy: "name" });
    * for await (const sandbox of result) { ... }
    * // or: await result.toArray();
    * // or: for await (const page of result.pages()) { ... }
@@ -869,7 +868,7 @@ export class Sandbox implements ExecutionContext {
    * const sandbox = await Sandbox.create();
    *
    * @example
-   * <caption>Create a sandbox and drop it in the end of the block</caption>
+   * <caption>Create a sandbox and drop it at the end of the block</caption>
    * async function fn() {
    *   await using const sandbox = await Sandbox.create();
    *   // Sandbox automatically stopped at the end of the lexical scope
@@ -1002,7 +1001,8 @@ export class Sandbox implements ExecutionContext {
   }
 
   /**
-   * Retrieve an existing sandbox and resume its session.
+   * Retrieve an existing sandbox. Pass `resume: true` to also resume a
+   * stopped session.
    *
    * @param params - Get parameters and optional credentials.
    * @returns A promise resolving to the {@link Sandbox}.
@@ -1184,7 +1184,9 @@ export class Sandbox implements ExecutionContext {
    */
   currentSession(): Session {
     if (!this.session) {
-      throw new Error("No active session. Run a command or call resume first.");
+      throw new Error(
+        "No active session. Run a command first, or get the sandbox with `resume: true`.",
+      );
     }
     return this.session;
   }
@@ -1296,11 +1298,13 @@ export class Sandbox implements ExecutionContext {
   }
 
   /**
-   * Internal helper to start a command in the sandbox.
+   * Get a previously run command by its ID from the current session,
+   * resuming the sandbox if needed.
    *
-   * @param params - Command execution parameters.
-   * @returns A {@link Command} or {@link CommandFinished}, depending on `detached`.
-   * @internal
+   * @param cmdId - ID of the command to retrieve
+   * @param opts - Optional parameters.
+   * @param opts.signal - An AbortSignal to cancel the operation.
+   * @returns A {@link Command} instance representing the command
    */
   async getCommand(
     cmdId: string,
@@ -1404,7 +1408,7 @@ export class Sandbox implements ExecutionContext {
 
   /**
    * Write files to the filesystem of this sandbox.
-   * Defaults to writing to /vercel/sandbox unless an absolute path is specified.
+   * Defaults to writing to the working directory ({@link Sandbox.cwd}) unless an absolute path is specified.
    * Writes files using the sandbox's default user.
    *
    * @param files - Files with a sandbox path, content or a local regular file path, and optional permissions.
@@ -1824,7 +1828,8 @@ export class Sandbox implements ExecutionContext {
 
   /**
    * Create a snapshot from this currently running sandbox. New sandboxes can
-   * then be created from this snapshot using {@link Sandbox.createFromSnapshot}.
+   * then be created from this snapshot using {@link Sandbox.create} with
+   * `source: { type: "snapshot", snapshotId }`.
    *
    * Note: this sandbox will be stopped as part of the snapshot creation process.
    *
@@ -2060,7 +2065,7 @@ export class Sandbox implements ExecutionContext {
 }
 
 /**
- * A {@link Sandbox} that can automatically be disposed using a `await using` statement.
+ * A {@link Sandbox} that can automatically be disposed using an `await using` statement.
  *
  * @example
  * {

@@ -69,7 +69,7 @@ const SIZE_MULTIPLIERS: Record<string, number> = {
 /**
  * Parses a drive size such as "200GiB", "2TiB", "5 GB" or "5368709120".
  * A bare number is bytes. Anything that does not parse throws, so a typo
- * like "2TiB" can never be sent to the API as 2 bytes.
+ * like "2TiBs" can never be sent to the API as 2 bytes.
  */
 export function parseDriveSize(input: string): number {
   const match = /^\s*(\d+(?:\.\d+)?)\s*(?:([kmgt])(?:i?b)?|b)?\s*$/i.exec(

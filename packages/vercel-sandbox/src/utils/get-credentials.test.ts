@@ -122,7 +122,7 @@ test("explains how to set up oidc in local", async () => {
   await expect(getCredentials()).rejects.toThrowError(LocalOidcContextError);
 });
 
-test("explains how to set up oidc in vercel", async () => {
+test("explains how to set up OIDC in Vercel", async () => {
   process.env.VERCEL_URL = "example.vercel.sh";
   await expect(getCredentials()).rejects.toThrowError(VercelOidcContextError);
 });

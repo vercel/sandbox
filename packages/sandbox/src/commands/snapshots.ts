@@ -142,7 +142,7 @@ const remove = cmd.command({
     }),
     snapshotIds: cmd.restPositionals({
       type: snapshotId,
-      description: "More snapshots IDs to delete",
+      description: "More snapshot IDs to delete",
     }),
     scope,
   },

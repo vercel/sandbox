@@ -142,7 +142,7 @@ export class Command {
   }
 
   /**
-   * @param params - Object containing the client, sandbox ID, and command data.
+   * @param params - Object containing the client, session ID, and command data.
    * @param params.client - Optional API client. If not provided, will be lazily created using global credentials.
    * @param params.sessionId - The ID of the session where the command is running.
    * @param params.cmd - The command data.
@@ -568,7 +568,7 @@ export class CommandFinished extends Command {
   public durationMs?: number;
 
   /**
-   * @param params - Object containing client, sandbox ID, command data, and exit code.
+   * @param params - Object containing client, session ID, command data, and exit code.
    * @param params.client - Optional API client. If not provided, will be lazily created using global credentials.
    * @param params.sessionId - The ID of the session where the command ran.
    * @param params.cmd - The command data.

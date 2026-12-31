@@ -59,12 +59,12 @@ export const cp = cmd.command({
   args: {
     source: cmd.positional({
       displayName: `src`,
-      description: `The source file to copy from local file system, or a sandbox_name:path from a remote sandbox`,
+      description: `The source file to copy from the local file system, or a sandbox_name:path from a remote sandbox`,
       type: localOrRemote,
     }),
     dest: cmd.positional({
       displayName: `dst`,
-      description: `The destination file to copy to local file system, or a sandbox_name:path to a remote sandbox`,
+      description: `The destination file to copy to the local file system, or a sandbox_name:path to a remote sandbox`,
       type: localOrRemote,
     }),
     recursive: cmd.flag({

@@ -7,7 +7,7 @@ async function main() {
     source: {
       url: 'https://github.com/vercel/some-private-repo.git',
       type: 'git',
-      // For GitHub, you can use a fine grained, classic personal access token or GitHub App installation access token
+      // For GitHub, you can use a fine-grained or classic personal access token, or a GitHub App installation access token
       username: 'x-access-token',
       password: process.env.GIT_ACCESS_TOKEN!,
     },

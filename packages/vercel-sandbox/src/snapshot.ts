@@ -151,7 +151,7 @@ export class Snapshot {
   }
 
   /**
-   * Allow to get a list of snapshots for a team narrowed to the given params.
+   * Gets a list of snapshots for a team, narrowed to the given params.
    * It returns both the snapshots and the pagination metadata to allow getting
    * the next page of results.
    *
@@ -246,7 +246,7 @@ export class Snapshot {
    * Retrieve an existing snapshot.
    *
    * @param params - Get parameters and optional credentials.
-   * @returns A promise resolving to the {@link Sandbox}.
+   * @returns A promise resolving to the {@link Snapshot}.
    */
   static async get(
     params: (GetSnapshotParams | (GetSnapshotParams & Credentials)) &

@@ -1,7 +1,7 @@
 import { ignoreAbortErrors } from "./abort-controller";
 
 /**
- * Utility function that allows to acquire a resource
+ * Utility function that lets you acquire a resource
  * colocated with its release logic
  *
  * @example
@@ -21,8 +21,8 @@ export function acquireRelease<T extends object>(
 }
 
 /**
- * Utility function that allows to create a disposable
- * with a custom dispose logic like Golang's `defer`
+ * Utility function that lets you create a disposable
+ * with custom dispose logic like Golang's `defer`
  * which allows us to avoid `try/finally` blocks.
  */
 export function defer(fn: () => void) {

@@ -44,7 +44,9 @@ Install the Sandbox Skill:
 npx skills add vercel/sandbox
 ```
 
-Create a `index.mts` file:
+The skill provides comprehensive guidance on using the `@vercel/sandbox` SDK, including code patterns, best practices, and API reference.
+
+Create an `index.mts` file:
 
 ```ts
 import { Sandbox } from "@vercel/sandbox";
@@ -197,8 +199,6 @@ Sandbox runs sudo in the following configuration:
 [hive]: https://vercel.com/blog/a-deep-dive-into-hive-vercels-builds-infrastructure
 [vcr-docs]: https://vercel.com/docs/container-registry
 [images-docs]: https://vercel.com/docs/sandbox/concepts/images
-
-The skill provides comprehensive guidance on using the `@vercel/sandbox` SDK, including code patterns, best practices, and API reference.
 
 ## Default image
 
