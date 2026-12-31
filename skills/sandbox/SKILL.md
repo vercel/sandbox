@@ -1,6 +1,6 @@
 ---
 name: sandbox
-description: Creates isolated Linux MicroVMs using Vercel Sandbox SDK. Use when building code execution environments, running untrusted code, spinning up dev servers, testing in isolation, granting a sandbox GitHub repository access, streaming a sandbox desktop for graphical applications or computer-use agents, or when the user mentions "sandbox", "microvm", "isolated execution", or "@vercel/sandbox".
+description: Creates isolated Linux MicroVMs using Vercel Sandbox SDK. Use when building code execution environments, running untrusted code, spinning up dev servers, testing in isolation, granting a sandbox GitHub repository access, streaming a sandbox desktop for graphical applications or computer-use agents, running an Android phone, or when the user mentions "sandbox", "microvm", "isolated execution", or "@vercel/sandbox".
 metadata:
   author: Vercel Inc.
   version: "2.0"
@@ -1231,6 +1231,26 @@ again, resume it with `sandbox exec desktop -- true`, then run the
   only.
 - If the desktop does not start, run `screen-relay status` and
   `screen-relay logs` in the sandbox.
+
+## Android Phone
+
+You can run an Android 16 phone in a sandbox, to test an app or to operate the
+phone. Create the sandbox from the public image, then boot Android:
+
+```bash
+sandbox create --name android --vcpus 4 --timeout 30m -p 8080 \
+  --image vercel-labs/sandbox/android:latest
+sandbox exec android -- android-up --wait --url $(sandbox domain android 8080)
+```
+
+The phone is ready when `android-up` prints `ANDROID_READY=1`. It also prints
+the viewer link as `LIVE_URL`. Give that link only to the user: anyone with it
+controls the phone. Operate the phone with `sandbox exec android -- adb ...`:
+`adb` is already connected.
+
+For the SDK, installing apps, `adb` commands, restarting after a stop, limits,
+and troubleshooting, read the guide:
+https://vercel.com/docs/sandbox/examples/android.md
 
 ## CLI Quick Reference
 
