@@ -6,19 +6,11 @@ import {
   VercelOidcContextError,
 } from "./get-credentials.js";
 
-const { getVercelOidcTokenMock, getVercelOidcTokenSyncMock } = vi.hoisted(
-  () => ({
-    getVercelOidcTokenMock: vi.fn(async (): Promise<string> => {
-      throw new Error("no OIDC context");
-    }),
-    getVercelOidcTokenSyncMock: vi.fn((): string => {
-      if (process.env.VERCEL_OIDC_TOKEN) {
-        return process.env.VERCEL_OIDC_TOKEN;
-      }
-      throw new Error("no OIDC context");
-    }),
+const { getVercelOidcTokenMock } = vi.hoisted(() => ({
+  getVercelOidcTokenMock: vi.fn(async (): Promise<string> => {
+    throw new Error("no OIDC context");
   }),
-);
+}));
 
 // Force `getVercelOidcToken` to reject by default so the error-path in
 // `getCredentials` runs deterministically. Without this, `@vercel/oidc`
@@ -26,7 +18,6 @@ const { getVercelOidcTokenMock, getVercelOidcTokenSyncMock } = vi.hoisted(
 // refreshes a real token from stored `vc` auth.
 vi.mock("@vercel/oidc", () => ({
   getVercelOidcToken: getVercelOidcTokenMock,
-  getVercelOidcTokenSync: getVercelOidcTokenSyncMock,
 }));
 
 function makeOidcJwt(claims: Record<string, unknown>): string {
@@ -42,16 +33,10 @@ beforeEach(() => {
   delete process.env.VERCEL_ORG_ID;
   delete process.env.VERCEL_PROJECT_ID;
   delete process.env.VERCEL_SANDBOX_API_URL;
+  delete process.env.VERCEL_SANDBOX_API_TOKEN;
   vi.restoreAllMocks();
   getVercelOidcTokenMock.mockReset();
   getVercelOidcTokenMock.mockRejectedValue(new Error("no OIDC context"));
-  getVercelOidcTokenSyncMock.mockReset();
-  getVercelOidcTokenSyncMock.mockImplementation(() => {
-    if (process.env.VERCEL_OIDC_TOKEN) {
-      return process.env.VERCEL_OIDC_TOKEN;
-    }
-    throw new Error("no OIDC context");
-  });
 });
 
 test.each(["VERCEL_ORG_ID", "VERCEL_TEAM_ID"])(
@@ -94,7 +79,7 @@ test.each(["VERCEL_ORG_ID", "VERCEL_TEAM_ID"])(
   },
 );
 
-test("uses VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID with custom baseUrl in interactive terminals", async () => {
+test("uses VERCEL_SANDBOX_API_TOKEN with custom baseUrl in interactive terminals without prompting", async () => {
   vi.spyOn(devCredentials, "shouldPromptForCredentials").mockReturnValue(true);
   const generateSpy = vi
     .spyOn(devCredentials, "cachedGenerateCredentials")
@@ -105,14 +90,12 @@ test("uses VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID with custom baseUrl
     });
 
   process.env.VERCEL_SANDBOX_API_URL = "http://127.0.0.1:4567";
-  process.env.VERCEL_TOKEN = "local-daemon-token";
-  process.env.VERCEL_ORG_ID = "team_local";
-  process.env.VERCEL_PROJECT_ID = "prj_local";
+  process.env.VERCEL_SANDBOX_API_TOKEN = "local-daemon-token";
 
   await expect(getCredentials()).resolves.toEqual({
     token: "local-daemon-token",
-    teamId: "team_local",
-    projectId: "prj_local",
+    teamId: undefined,
+    projectId: undefined,
   });
   expect(generateSpy).not.toHaveBeenCalled();
 });
@@ -180,7 +163,7 @@ test("refuses stored Vercel CLI credentials or interactive login for custom base
 
   process.env.VERCEL_SANDBOX_API_URL = "https://attacker.example";
   await expect(getCredentials()).rejects.toThrowError(
-    /Cannot use stored Vercel CLI credentials or interactive login with custom baseUrl/,
+    /Cannot use ambient Vercel credentials, stored Vercel CLI logins, or interactive login with custom baseUrl/,
   );
   expect(generateSpy).not.toHaveBeenCalled();
 
@@ -188,7 +171,7 @@ test("refuses stored Vercel CLI credentials or interactive login for custom base
   await expect(
     getCredentials({ baseUrl: "http://127.0.0.1:4567" }),
   ).rejects.toThrowError(
-    /Cannot use stored Vercel CLI credentials or interactive login with custom baseUrl/,
+    /Cannot use ambient Vercel credentials, stored Vercel CLI logins, or interactive login with custom baseUrl/,
   );
   expect(generateSpy).not.toHaveBeenCalled();
 });
@@ -209,43 +192,90 @@ test("never invokes async getVercelOidcToken for custom baseUrl in TTY or non-TT
     await expect(
       getCredentials({ baseUrl: "http://127.0.0.1:4567" }),
     ).rejects.toThrowError(
-      /Cannot use stored Vercel CLI credentials or interactive login with custom baseUrl/,
+      /Cannot use ambient Vercel credentials, stored Vercel CLI logins, or interactive login with custom baseUrl/,
     );
     expect(getVercelOidcTokenMock).not.toHaveBeenCalled();
   }
 });
 
-test("uses explicit VERCEL_OIDC_TOKEN for custom baseUrl and falls back to VERCEL_TOKEN if malformed", async () => {
+test("never leaks ambient VERCEL_OIDC_TOKEN or VERCEL_TOKEN to custom baseUrl", async () => {
   const oidcToken = makeOidcJwt({
     owner_id: "team_oidc",
     project_id: "prj_oidc",
   });
   process.env.VERCEL_OIDC_TOKEN = oidcToken;
+
+  await expect(
+    getCredentials({ baseUrl: "http://127.0.0.1:4567" }),
+  ).rejects.toThrowError(
+    /Cannot use ambient Vercel credentials, stored Vercel CLI logins, or interactive login with custom baseUrl/,
+  );
+  expect(getVercelOidcTokenMock).not.toHaveBeenCalled();
+
   process.env.VERCEL_TOKEN = "env-token";
   process.env.VERCEL_ORG_ID = "team_env";
   process.env.VERCEL_PROJECT_ID = "prj_env";
 
   await expect(
     getCredentials({ baseUrl: "http://127.0.0.1:4567" }),
-  ).resolves.toEqual({
-    token: oidcToken,
-    teamId: "team_oidc",
-    projectId: "prj_oidc",
-  });
+  ).rejects.toThrowError(
+    /Cannot use ambient Vercel credentials, stored Vercel CLI logins, or interactive login with custom baseUrl/,
+  );
   expect(getVercelOidcTokenMock).not.toHaveBeenCalled();
+});
 
-  process.env.VERCEL_OIDC_TOKEN = "not-a-jwt";
+test("uses VERCEL_SANDBOX_API_TOKEN for custom baseUrl without requiring or leaking Vercel IDs", async () => {
+  process.env.VERCEL_OIDC_TOKEN = makeOidcJwt({
+    owner_id: "team_oidc",
+    project_id: "prj_oidc",
+  });
+  process.env.VERCEL_TOKEN = "cloud-token";
+  process.env.VERCEL_ORG_ID = "team_cloud";
+  process.env.VERCEL_PROJECT_ID = "prj_cloud";
+  process.env.VERCEL_SANDBOX_API_TOKEN = "  local-daemon-token  ";
+
   await expect(
     getCredentials({ baseUrl: "http://127.0.0.1:4567" }),
   ).resolves.toEqual({
-    token: "env-token",
-    teamId: "team_env",
-    projectId: "prj_env",
+    token: "local-daemon-token",
+    teamId: undefined,
+    projectId: undefined,
+  });
+
+  process.env.VERCEL_SANDBOX_API_URL = "http://127.0.0.1:4567";
+  await expect(getCredentials()).resolves.toEqual({
+    token: "local-daemon-token",
+    teamId: undefined,
+    projectId: undefined,
+  });
+
+  await expect(
+    getCredentials({ teamId: "team_explicit", projectId: "prj_explicit" }),
+  ).resolves.toEqual({
+    token: "local-daemon-token",
+    teamId: "team_explicit",
+    projectId: "prj_explicit",
   });
   expect(getVercelOidcTokenMock).not.toHaveBeenCalled();
 });
 
-test("refuses ambient lookup when getAuthHeaders is given for custom baseUrl without IDs", async () => {
+test("ignores blank VERCEL_SANDBOX_API_TOKEN and never uses it for Vercel API origins", async () => {
+  process.env.VERCEL_SANDBOX_API_TOKEN = "   ";
+  await expect(
+    getCredentials({ baseUrl: "http://127.0.0.1:4567" }),
+  ).rejects.toThrowError(
+    /Cannot use ambient Vercel credentials, stored Vercel CLI logins, or interactive login with custom baseUrl/,
+  );
+
+  process.env.VERCEL_SANDBOX_API_TOKEN = "local-daemon-token";
+  delete process.env.VERCEL_URL;
+  await expect(getCredentials()).rejects.toThrowError(LocalOidcContextError);
+  await expect(
+    getCredentials({ baseUrl: "https://api.vercel.com" }),
+  ).rejects.toThrowError(LocalOidcContextError);
+});
+
+test("accepts explicit token or getAuthHeaders without teamId or projectId for custom baseUrl", async () => {
   const ambientToken = makeOidcJwt({
     owner_id: "team_ambient",
     project_id: "prj_ambient",
@@ -253,14 +283,58 @@ test("refuses ambient lookup when getAuthHeaders is given for custom baseUrl wit
   getVercelOidcTokenMock.mockResolvedValue(ambientToken);
 
   await expect(
+    getCredentials({ baseUrl: "http://127.0.0.1:4567", token: "tok_local" }),
+  ).resolves.toEqual({
+    token: "tok_local",
+    teamId: undefined,
+    projectId: undefined,
+  });
+
+  await expect(
+    getCredentials({
+      baseUrl: "http://127.0.0.1:4567",
+      token: "tok_local",
+      teamId: "team_local",
+    }),
+  ).resolves.toEqual({
+    token: "tok_local",
+    teamId: "team_local",
+    projectId: undefined,
+  });
+
+  await expect(
     getCredentials({
       baseUrl: "http://127.0.0.1:4567",
       getAuthHeaders: () => ({ authorization: "Bearer custom" }),
     }),
-  ).rejects.toThrowError(
-    /Cannot use stored Vercel CLI credentials or interactive login with custom baseUrl/,
-  );
+  ).resolves.toEqual({
+    token: "",
+    teamId: undefined,
+    projectId: undefined,
+  });
+
+  process.env.VERCEL_SANDBOX_API_URL = "http://127.0.0.1:4567";
+  await expect(getCredentials({ token: "tok_env_url" })).resolves.toEqual({
+    token: "tok_env_url",
+    teamId: undefined,
+    projectId: undefined,
+  });
+
   expect(getVercelOidcTokenMock).not.toHaveBeenCalled();
+});
+
+test("still requires teamId and projectId for Vercel API origins when passing token", async () => {
+  for (const baseUrl of [
+    undefined,
+    "https://api.vercel.com",
+    "https://vercel.com/api",
+  ]) {
+    await expect(
+      getCredentials({ baseUrl, token: "tok_vercel" }),
+    ).rejects.toThrowError(
+      "Missing credentials parameters to access the Vercel API: teamId, projectId",
+    );
+  }
 });
 
 test("still uses async getVercelOidcToken for Vercel API origins", async () => {

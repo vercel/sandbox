@@ -56,13 +56,25 @@ function jsonResponse(body: unknown, status = 200) {
 }
 
 describe("baseUrl resolution and plumbing", () => {
-  const originalEnv = process.env.VERCEL_SANDBOX_API_URL;
+  const originalApiUrl = process.env.VERCEL_SANDBOX_API_URL;
+  const originalSandboxApiToken = process.env.VERCEL_SANDBOX_API_TOKEN;
+  const originalOidcToken = process.env.VERCEL_OIDC_TOKEN;
 
   afterEach(() => {
-    if (originalEnv === undefined) {
+    if (originalApiUrl === undefined) {
       delete process.env.VERCEL_SANDBOX_API_URL;
     } else {
-      process.env.VERCEL_SANDBOX_API_URL = originalEnv;
+      process.env.VERCEL_SANDBOX_API_URL = originalApiUrl;
+    }
+    if (originalSandboxApiToken === undefined) {
+      delete process.env.VERCEL_SANDBOX_API_TOKEN;
+    } else {
+      process.env.VERCEL_SANDBOX_API_TOKEN = originalSandboxApiToken;
+    }
+    if (originalOidcToken === undefined) {
+      delete process.env.VERCEL_OIDC_TOKEN;
+    } else {
+      process.env.VERCEL_OIDC_TOKEN = originalOidcToken;
     }
     vi.restoreAllMocks();
   });
@@ -272,5 +284,176 @@ describe("baseUrl resolution and plumbing", () => {
         /^http:\/\/127\.0\.0\.1:41235\/v2\/sandboxes\/snapshots/,
       );
     }
+  });
+
+  it("omits teamId and projectId on custom baseUrl calls when only token is provided", async () => {
+    const baseUrl = "http://127.0.0.1:41236";
+    const mockFetch = vi
+      .fn()
+      .mockImplementation((url: string, init?: RequestInit) => {
+        if (url.includes("/v2/sandboxes/snapshots/tree")) {
+          return Promise.resolve(
+            jsonResponse({
+              snapshots: [],
+              pagination: { count: 0, next: null, prev: null },
+            }),
+          );
+        }
+        if (url.includes("/v2/sandboxes/snapshots/snap_123")) {
+          return Promise.resolve(jsonResponse({ snapshot: MOCK_SNAPSHOT }));
+        }
+        if (url.includes("/v2/sandboxes/snapshots")) {
+          return Promise.resolve(
+            jsonResponse({
+              snapshots: [MOCK_SNAPSHOT],
+              pagination: { count: 1, next: null, prev: null },
+            }),
+          );
+        }
+        if (url.includes("/v2/sandboxes/sessions")) {
+          return Promise.resolve(
+            jsonResponse({
+              sessions: [MOCK_SESSION],
+              pagination: { count: 1, next: null, prev: null },
+            }),
+          );
+        }
+        if (
+          url.endsWith("/v2/sandboxes") &&
+          (!init?.method || init.method === "GET")
+        ) {
+          return Promise.resolve(
+            jsonResponse({
+              sandboxes: [MOCK_SANDBOX],
+              pagination: { count: 1, next: null, prev: null },
+            }),
+          );
+        }
+        if (init?.method === "PATCH" || init?.method === "DELETE") {
+          return Promise.resolve(jsonResponse({ sandbox: MOCK_SANDBOX }));
+        }
+        return Promise.resolve(
+          jsonResponse({
+            sandbox: MOCK_SANDBOX,
+            session: MOCK_SESSION,
+            routes: [],
+          }),
+        );
+      });
+
+    const sandbox = await Sandbox.create({
+      baseUrl,
+      token: "local-secret",
+      fetch: mockFetch,
+    });
+    await sandbox.update({ timeout: 60000 });
+    await sandbox.listSessions();
+    await sandbox.listSnapshots();
+    await sandbox.delete();
+
+    await Sandbox.get({
+      name: "local-test",
+      baseUrl,
+      token: "local-secret",
+      fetch: mockFetch,
+    });
+    await Sandbox.fork({
+      sourceSandbox: "local-test",
+      baseUrl,
+      token: "local-secret",
+      fetch: mockFetch,
+    });
+    await Sandbox.list({
+      baseUrl,
+      token: "local-secret",
+      fetch: mockFetch,
+    });
+    await Snapshot.list({
+      baseUrl,
+      token: "local-secret",
+      fetch: mockFetch,
+    });
+    await Snapshot.tree({
+      snapshotId: "snap_123",
+      baseUrl,
+      token: "local-secret",
+      fetch: mockFetch,
+    });
+    await Snapshot.get({
+      snapshotId: "snap_123",
+      baseUrl,
+      token: "local-secret",
+      fetch: mockFetch,
+    });
+
+    expect(mockFetch.mock.calls.length).toBe(11);
+    for (const [rawUrl, init] of mockFetch.mock.calls) {
+      const url = new URL(String(rawUrl));
+      expect(url.origin).toBe(baseUrl);
+      expect(url.searchParams.has("teamId")).toBe(false);
+      expect(url.searchParams.has("projectId")).toBe(false);
+      expect(url.searchParams.has("project")).toBe(false);
+      expect(new Headers(init?.headers).get("authorization")).toBe(
+        "Bearer local-secret",
+      );
+    }
+
+    const createBody = JSON.parse(String(mockFetch.mock.calls[0][1]?.body));
+    expect("projectId" in createBody).toBe(false);
+  });
+
+  it("uses VERCEL_SANDBOX_API_URL + VERCEL_SANDBOX_API_TOKEN end-to-end without leaking VERCEL_OIDC_TOKEN", async () => {
+    process.env.VERCEL_SANDBOX_API_URL = "http://127.0.0.1:41237";
+    process.env.VERCEL_SANDBOX_API_TOKEN = "env-local-token";
+    process.env.VERCEL_OIDC_TOKEN = [
+      Buffer.from(JSON.stringify({ alg: "none" })).toString("base64url"),
+      Buffer.from(
+        JSON.stringify({ owner_id: "team_oidc", project_id: "prj_oidc" }),
+      ).toString("base64url"),
+      "sig",
+    ].join(".");
+
+    const mockFetch = vi.fn().mockResolvedValue(
+      jsonResponse({
+        sandbox: MOCK_SANDBOX,
+        session: MOCK_SESSION,
+        routes: [],
+      }),
+    );
+
+    await Sandbox.create({ fetch: mockFetch });
+
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    const [rawUrl, init] = mockFetch.mock.calls[0];
+    const url = new URL(String(rawUrl));
+    expect(url.toString()).toBe("http://127.0.0.1:41237/v3/sandboxes");
+    expect(new Headers(init?.headers).get("authorization")).toBe(
+      "Bearer env-local-token",
+    );
+    expect("projectId" in JSON.parse(String(init?.body))).toBe(false);
+  });
+
+  it("supports getAuthHeaders without token, teamId, or projectId on custom baseUrl", async () => {
+    const baseUrl = "http://127.0.0.1:41238";
+    const mockFetch = vi.fn().mockResolvedValue(
+      jsonResponse({
+        sandbox: MOCK_SANDBOX,
+        session: MOCK_SESSION,
+        routes: [],
+      }),
+    );
+
+    await Sandbox.create({
+      baseUrl,
+      getAuthHeaders: () => ({ authorization: "Bearer dpop-custom" }),
+      fetch: mockFetch,
+    });
+
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    const [rawUrl, init] = mockFetch.mock.calls[0];
+    expect(String(rawUrl)).toBe(`${baseUrl}/v3/sandboxes`);
+    expect(new Headers(init?.headers).get("authorization")).toBe(
+      "Bearer dpop-custom",
+    );
   });
 });

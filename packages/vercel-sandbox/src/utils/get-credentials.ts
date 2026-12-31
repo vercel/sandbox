@@ -1,4 +1,4 @@
-import { getVercelOidcToken, getVercelOidcTokenSync } from "@vercel/oidc";
+import { getVercelOidcToken } from "@vercel/oidc";
 import { decodeBase64Url } from "./decode-base64-url.js";
 import { z } from "zod";
 import {
@@ -7,6 +7,7 @@ import {
 } from "./dev-credentials.js";
 import { getEnvironmentCredentials } from "../auth/environment.js";
 import { isCustomBaseUrl, resolveBaseUrl } from "../api-client/base-client.js";
+import type { AuthHeadersProvider } from "../api-client/auth-headers.js";
 
 export interface Credentials {
   /**
@@ -22,6 +23,36 @@ export interface Credentials {
    * The ID of the team to associate Sandbox operations.
    */
   teamId: string;
+}
+
+/**
+ * Explicit credentials for a custom Sandbox API endpoint (`baseUrl`), where
+ * `teamId` and `projectId` are optional.
+ */
+export type CustomEndpointCredentials =
+  | {
+      baseUrl: string;
+      token: string;
+      teamId?: string;
+      projectId?: string;
+    }
+  | {
+      baseUrl: string;
+      getAuthHeaders: AuthHeadersProvider;
+      token?: string;
+      teamId?: string;
+      projectId?: string;
+    };
+
+/**
+ * Resolved credentials returned by {@link getCredentials}. `teamId` and
+ * `projectId` are always present for Vercel API origins and optional for
+ * custom Sandbox API endpoints.
+ */
+export interface ResolvedCredentials {
+  token: string;
+  projectId?: string;
+  teamId?: string;
 }
 
 /**
@@ -58,34 +89,33 @@ export class VercelOidcContextError extends Error {
   }
 }
 
-function getCustomEndpointCredentials(resolvedBaseUrl: string): Credentials {
-  // Only use credentials explicitly passed via the runtime context or env vars.
-  // Never call async getVercelOidcToken(), which falls back to .vercel/ project
-  // links, on-disk token caches, or stored CLI logins.
-  try {
-    const token = getVercelOidcTokenSync();
-    return getCredentialsFromOIDCToken(token);
-  } catch {
-    const { token, teamId, projectId } = getEnvironmentCredentials();
-    if (token && teamId && projectId) {
-      return { token, teamId, projectId };
-    }
-    throw new Error(
-      `Cannot use stored Vercel CLI credentials or interactive login with custom baseUrl "${resolvedBaseUrl}". Provide explicit credentials, or set VERCEL_OIDC_TOKEN or VERCEL_TOKEN (with VERCEL_ORG_ID/VERCEL_TEAM_ID and VERCEL_PROJECT_ID).`,
-    );
+function getCustomEndpointCredentials(
+  resolvedBaseUrl: string,
+  opts: { teamId?: string; projectId?: string } = {},
+): ResolvedCredentials {
+  // Custom endpoints never read ambient Vercel credentials (OIDC tokens from
+  // runtime context, process.env.VERCEL_OIDC_TOKEN, .vercel/ project links, or
+  // on-disk caches; VERCEL_TOKEN / VERCEL_ORG_ID / VERCEL_PROJECT_ID; stored
+  // Vercel CLI logins; or interactive prompts).
+  const sandboxApiToken =
+    process.env.VERCEL_SANDBOX_API_TOKEN?.trim() || undefined;
+  if (sandboxApiToken) {
+    return {
+      token: sandboxApiToken,
+      teamId: opts.teamId,
+      projectId: opts.projectId,
+    };
   }
+
+  throw new Error(
+    `Cannot use ambient Vercel credentials, stored Vercel CLI logins, or interactive login with custom baseUrl "${resolvedBaseUrl}". Provide explicit credentials (\`token\` or \`getAuthHeaders\`) or set VERCEL_SANDBOX_API_TOKEN.`,
+  );
 }
 
 async function getVercelToken(opts: {
   teamId?: string;
   projectId?: string;
-  baseUrl?: string;
 }): Promise<Credentials> {
-  const resolvedBaseUrl = resolveBaseUrl(opts.baseUrl);
-  if (isCustomBaseUrl(resolvedBaseUrl)) {
-    return getCustomEndpointCredentials(resolvedBaseUrl);
-  }
-
   try {
     const token = await getVercelOidcToken({
       team: opts.teamId,
@@ -109,60 +139,74 @@ async function getVercelToken(opts: {
 }
 
 /**
- * Allow to get credentials to access the Vercel API. Credentials can be
- * provided in three different ways:
+ * Resolve credentials for Sandbox API requests.
  *
- * 1. By passing an object with the `teamId`, `token`, and `projectId` properties.
- * 2. By using an environment variable VERCEL_OIDC_TOKEN.
- * 3. By using the environment variables VERCEL_TOKEN, VERCEL_ORG_ID (or
- *    VERCEL_TEAM_ID), and VERCEL_PROJECT_ID.
+ * Against Vercel's API (`https://api.vercel.com`, `https://vercel.com`):
+ * 1. Explicit `token` (or `getAuthHeaders`), `teamId`, and `projectId` parameters.
+ * 2. Vercel OIDC (`VERCEL_OIDC_TOKEN` / runtime context / linked `.vercel/` project).
+ * 3. `VERCEL_TOKEN` with `VERCEL_ORG_ID` (or `VERCEL_TEAM_ID`) and `VERCEL_PROJECT_ID`.
+ * 4. Interactive local login (in interactive terminals).
  *
- * Earlier methods take precedence over later ones. If none of them provides
- * credentials, an error is thrown (or, in interactive local terminals against
- * Vercel's API, the SDK prompts to log in).
+ * Against a custom `baseUrl` / `VERCEL_SANDBOX_API_URL` (`teamId` and `projectId`
+ * are optional; ambient Vercel OIDC tokens, `VERCEL_TOKEN`, and CLI logins are
+ * never used):
+ * 1. Explicit `token` or `getAuthHeaders` parameters (with optional `teamId` / `projectId`).
+ * 2. `VERCEL_SANDBOX_API_TOKEN`.
  */
-export async function getCredentials(params?: unknown): Promise<Credentials> {
-  const credentials = getCredentialsFromParams(params ?? {});
+export async function getCredentials(
+  params?: unknown,
+): Promise<ResolvedCredentials> {
+  const baseUrl =
+    params &&
+    typeof params === "object" &&
+    "baseUrl" in params &&
+    typeof params.baseUrl === "string"
+      ? params.baseUrl
+      : undefined;
+  const resolvedBaseUrl = resolveBaseUrl(baseUrl);
+  const customBaseUrl = isCustomBaseUrl(resolvedBaseUrl);
+
+  const credentials = getCredentialsFromParams(params ?? {}, customBaseUrl);
   if (credentials) {
     return credentials;
   }
 
-  const oidcToken = await getVercelToken({
-    teamId:
-      params &&
-      typeof params === "object" &&
-      "teamId" in params &&
-      typeof params.teamId === "string"
-        ? params.teamId
-        : undefined,
-    projectId:
-      params &&
-      typeof params === "object" &&
-      "projectId" in params &&
-      typeof params.projectId === "string"
-        ? params.projectId
-        : undefined,
-    baseUrl:
-      params &&
-      typeof params === "object" &&
-      "baseUrl" in params &&
-      typeof params.baseUrl === "string"
-        ? params.baseUrl
-        : undefined,
-  });
+  const teamId =
+    params &&
+    typeof params === "object" &&
+    "teamId" in params &&
+    typeof params.teamId === "string"
+      ? params.teamId
+      : undefined;
+  const projectId =
+    params &&
+    typeof params === "object" &&
+    "projectId" in params &&
+    typeof params.projectId === "string"
+      ? params.projectId
+      : undefined;
 
-  return oidcToken;
+  if (customBaseUrl) {
+    return getCustomEndpointCredentials(resolvedBaseUrl, { teamId, projectId });
+  }
+
+  return await getVercelToken({ teamId, projectId });
 }
 
 /**
- * Attempt to extract credentials from the provided parameters. Either all
- * required fields (`token`, `teamId`, and `projectId`) must be present
- * or none of them, otherwise an error is thrown.
+ * Attempt to extract credentials from the provided parameters.
  *
- * With `getAuthHeaders`, the provider authenticates each request, so `token`
- * is not required.
+ * For Vercel API origins, either all required fields (`token`, `teamId`, and
+ * `projectId`) must be present or none of them, otherwise an error is thrown.
+ * With `getAuthHeaders`, `token` is not required.
+ *
+ * For custom `baseUrl` endpoints, `teamId` and `projectId` are optional; any
+ * explicit `token` or `getAuthHeaders` suffices.
  */
-function getCredentialsFromParams(params: unknown): Credentials | null {
+function getCredentialsFromParams(
+  params: unknown,
+  customBaseUrl: boolean,
+): ResolvedCredentials | null {
   // Type guard: params must be an object
   if (!params || typeof params !== "object") {
     return null;
@@ -171,13 +215,25 @@ function getCredentialsFromParams(params: unknown): Credentials | null {
   const hasToken = "token" in params && typeof params.token === "string";
   const hasAuthHeaders =
     "getAuthHeaders" in params && typeof params.getAuthHeaders === "function";
+  const hasTeamId = "teamId" in params && typeof params.teamId === "string";
+  const hasProjectId =
+    "projectId" in params && typeof params.projectId === "string";
+
+  if (customBaseUrl) {
+    if (!hasToken && !hasAuthHeaders) {
+      return null;
+    }
+    return {
+      token: hasToken ? (params as any).token : "",
+      teamId: hasTeamId ? (params as any).teamId : undefined,
+      projectId: hasProjectId ? (params as any).projectId : undefined,
+    };
+  }
 
   const missing = [
     hasToken ? null : "token",
-    "teamId" in params && typeof params.teamId === "string" ? null : "teamId",
-    "projectId" in params && typeof params.projectId === "string"
-      ? null
-      : "projectId",
+    hasTeamId ? null : "teamId",
+    hasProjectId ? null : "projectId",
   ].filter((value) => value !== null);
 
   if (missing.length === 3) {

@@ -171,7 +171,7 @@ export interface WithFetchOptions {
 }
 
 export class APIClient extends BaseClient {
-  private teamId: string;
+  private teamId: string | undefined;
   private projectId: string | undefined;
   private isJwtToken: boolean;
   /** When the current JWT expires, in epoch ms; unknown if undefined. */
@@ -181,7 +181,7 @@ export class APIClient extends BaseClient {
 
   constructor(params: {
     baseUrl?: string;
-    teamId: string;
+    teamId?: string;
     token: string;
     fetch?: typeof globalThis.fetch;
     getAuthHeaders?: AuthHeadersProvider;
@@ -304,7 +304,7 @@ export class APIClient extends BaseClient {
     params: WithPrivate<{
       name?: string;
       ports?: number[];
-      projectId: string;
+      projectId?: string;
       source?:
         | {
             type: "git";
@@ -377,7 +377,7 @@ export class APIClient extends BaseClient {
   async forkSandbox(
     params: WithPrivate<{
       sourceSandbox: string;
-      projectId: string;
+      projectId?: string;
       name?: string;
       ports?: number[];
       timeout?: number;
@@ -689,7 +689,7 @@ export class APIClient extends BaseClient {
      * The ID or name of the project to which the sessions belong.
      * @example "my-project"
      */
-    projectId: string;
+    projectId?: string;
     /**
      * Filter sessions by sandbox name.
      */
@@ -730,7 +730,7 @@ export class APIClient extends BaseClient {
      * The ID or name of the project to which the snapshots belong.
      * @example "my-project"
      */
-    projectId: string;
+    projectId?: string;
     /**
      * Filter snapshots by sandbox name.
      */
@@ -770,7 +770,7 @@ export class APIClient extends BaseClient {
     /**
      * The ID or name of the project to which the snapshots belong.
      */
-    projectId: string;
+    projectId?: string;
     /**
      * The snapshot ID to use as the anchor for the tree traversal.
      */
@@ -1165,7 +1165,7 @@ export class APIClient extends BaseClient {
   async getSandbox(
     params: WithPrivate<{
       name: string;
-      projectId: string;
+      projectId?: string;
       resume?: boolean;
       signal?: AbortSignal;
     }>,
@@ -1188,7 +1188,7 @@ export class APIClient extends BaseClient {
   }
 
   async listSandboxes<Tags extends Record<string, string>>(params: {
-    projectId: string;
+    projectId?: string;
     limit?: number;
     sortBy?: "createdAt" | "name" | "statusUpdatedAt";
     sortOrder?: "asc" | "desc";
@@ -1223,7 +1223,7 @@ export class APIClient extends BaseClient {
   async updateSandbox(
     params: WithPrivate<{
       name: string;
-      projectId: string;
+      projectId?: string;
       persistent?: boolean;
       resources?: { vcpus?: number; memory?: number };
       timeout?: number;
@@ -1279,7 +1279,7 @@ export class APIClient extends BaseClient {
 
   async deleteSandbox(params: {
     name: string;
-    projectId: string;
+    projectId?: string;
     deleteOrphanSnapshots?: boolean;
     signal?: AbortSignal;
   }) {

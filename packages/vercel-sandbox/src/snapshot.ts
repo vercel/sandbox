@@ -2,7 +2,11 @@ import { WORKFLOW_DESERIALIZE, WORKFLOW_SERIALIZE } from "@workflow/serde";
 import type { WithFetchOptions } from "./api-client/api-client.js";
 import type { SnapshotMetadata } from "./api-client/index.js";
 import { APIClient } from "./api-client/index.js";
-import { type Credentials, getCredentials } from "./utils/get-credentials.js";
+import {
+  type Credentials,
+  type CustomEndpointCredentials,
+  getCredentials,
+} from "./utils/get-credentials.js";
 import { attachPaginator } from "./utils/paginator.js";
 
 export interface SerializedSnapshot {
@@ -249,7 +253,11 @@ export class Snapshot {
    * @returns A promise resolving to the {@link Sandbox}.
    */
   static async get(
-    params: (GetSnapshotParams | (GetSnapshotParams & Credentials)) &
+    params: (
+      | GetSnapshotParams
+      | (GetSnapshotParams & Credentials)
+      | (GetSnapshotParams & CustomEndpointCredentials)
+    ) &
       WithFetchOptions,
   ): Promise<Snapshot> {
     "use step";
