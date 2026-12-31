@@ -1,5 +1,14 @@
 # @vercel/sandbox-mock
 
+## 5.4.2
+
+### Patch Changes
+
+- Update `tar-stream` to 3.3.0 and `@types/tar-stream` to 3.1.5. ([#531](https://github.com/vercel/sandbox/pull/531))
+
+- Updated dependencies [[`902dfcf9cf31f4968b59100e36ce42c6d8920447`](https://github.com/vercel/sandbox/commit/902dfcf9cf31f4968b59100e36ce42c6d8920447), [`89b884dd887927062db4876b8165564ce9d027e7`](https://github.com/vercel/sandbox/commit/89b884dd887927062db4876b8165564ce9d027e7)]:
+  - @vercel/sandbox@5.4.2
+
 ## 5.4.1
 
 ### Patch Changes
