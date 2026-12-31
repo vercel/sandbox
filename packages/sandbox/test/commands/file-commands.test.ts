@@ -53,6 +53,8 @@ function fakeSandbox(root: string) {
     fs: {
       mkdir: async (p: string, opts?: { recursive?: boolean }) =>
         fs.mkdir(resolve(p), { recursive: opts?.recursive }),
+      lstat: async (p: string) => fs.lstat(resolve(p)),
+      unlink: async (p: string) => fs.unlink(resolve(p)),
       chmod: async (p: string, mode: number) => fs.chmod(resolve(p), mode),
       symlink: async (target: string, p: string) =>
         fs.symlink(target, resolve(p)),
