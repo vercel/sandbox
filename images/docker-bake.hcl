@@ -23,15 +23,15 @@ variable "UBUNTU_IMAGE" {
 }
 
 variable "UBUNTU_SNAPSHOT" {
-  default = "20261225T060000Z"
+  default = "20270101T060000Z"
 }
 
 variable "ARCH_IMAGE" {
-  default = "archlinux:base-20261220.0.641360@sha256:ff915a70e9b20e35d4bd0b596df4d5955ad252c3df03b9fcc8f71890ea5ae334"
+  default = "archlinux:base-20261227.0.654923@sha256:2ae190ae22928877ca9c8c3b6f4843db3462597fea2c376958402e05715f731c"
 }
 
 variable "AMAZONLINUX_IMAGE" {
-  default = "amazonlinux:2023.12.20261217.0@sha256:420626b3a88df1e5f87b9edb925aabe5ba35d1637b7ada340221f84895b61586"
+  default = "amazonlinux:2023.12.20261219.0@sha256:e07470f44106801bb05869f234fb902712e1aaf5dc6c55d57bfe0c098caab92c"
 }
 
 variable "BUN_IMAGE" {
@@ -63,11 +63,11 @@ variable "PYTHON_VERSIONS" {
 }
 
 variable "PNPM_VERSION" {
-  default = "11.29.1"
+  default = "11.29.2"
 }
 
 variable "AL_PNPM_VERSION" {
-  default = "10.34.10"
+  default = "10.34.11"
 }
 
 variable "UV_VERSION" {
@@ -111,7 +111,7 @@ variable "OPENCODE_VERSION" {
 }
 
 variable "PI_VERSION" {
-  default = "1.11.0"
+  default = "1.12.0"
 }
 
 variable "FX_VERSION" {
@@ -119,7 +119,7 @@ variable "FX_VERSION" {
 }
 
 variable "VERCEL_CLI_VERSION" {
-  default = "69.10.0"
+  default = "69.12.0"
 }
 
 variable "YAY_BIN_COMMIT" {
